@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Kinetic Grip & HIIT Coach</title>
+  <link rel="stylesheet" href="../shared.css">
+  <style>
+    .grip-app{min-height:100vh;display:flex;flex-direction:column}
+    .grip-canvas-wrap{position:relative;flex:1;min-height:320px}
+    .grip-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+    .grip-overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;text-align:center;padding:20px}
+    .grip-phase{font-size:clamp(1.4rem,5vw,2.6rem);font-weight:800;text-shadow:0 0 30px currentColor;min-height:1.2em}
+    .grip-phase--squeeze{color:#f87171}
+    .grip-phase--release{color:#34d399}
+    .grip-phase--rest{color:#38bdf8}
+    .grip-phase--rapid{color:#fbbf24}
+    .grip-phase--idle{color:var(--text-muted)}
+    .grip-timer{font-family:"Cascadia Code",monospace;font-size:clamp(1.6rem,5vw,3rem);font-weight:700;color:var(--accent);margin-top:10px;text-shadow:0 0 20px rgba(56,189,248,0.4)}
+    .grip-detail{font-size:clamp(.8rem,2.4vw,1.05rem);color:var(--text-muted);margin-top:6px}
+    .grip-body{padding:16px;display:flex;flex-direction:column;gap:14px}
+    .grip-controls-row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;align-items:center}
+    .grip-main-btn{padding:14px 34px;border-radius:var(--radius);font-weight:800;font-size:1.05rem;border:none;cursor:pointer;transition:var(--transition);min-width:180px}
+    .grip-main-btn--start{background:linear-gradient(135deg,var(--ok),#10b981);color:#05100a}
+    .grip-main-btn--start:hover{filter:brightness(1.1);transform:translateY(-2px)}
+    .grip-main-btn--pause{background:linear-gradient(135deg,var(--warn),#f59e0b);color:#05100a}
+    .grip-main-btn--reset{background:rgba(248,113,113,0.18);color:var(--danger);border:1px solid rgba(248,113,113,0.3)}
+    .grip-protocol{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px}
+    .grip-protocol__title{font-weight:700;margin-bottom:10px;font-size:.95rem}
+    .grip-phase-list{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+    .grip-phase-item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 12px;border-radius:var(--radius-sm);background:rgba(255,255,255,0.04);border:1px solid var(--border);font-size:.85rem}
+    .grip-phase-item--active{border-color:var(--accent);background:rgba(56,189,248,0.12)}
+    .grip-phase-item b{color:var(--text)}
+    .grip-phase-item span{color:var(--text-muted)}
+    .grip-config{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+    .grip-config .msh-label{margin-bottom:4px;font-size:.72rem}
+    .grip-switches{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;align-items:center;margin-top:4px}
+    .grip-switch{display:flex;align-items:center;gap:6px;font-size:.82rem;color:var(--text-muted);cursor:pointer;user-select:none}
+    .grip-switch input{accent-color:var(--accent);cursor:pointer}
+    .grip-speech-note{font-size:.78rem;color:var(--warn);text-align:center;margin-top:6px;display:none}
+    .grip-speech-note--show{display:block}
+    /* Tab 2 */
+    .grip-rest-presets{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:12px 0}
+    .grip-rest-btn{padding:10px 20px;border-radius:999px;border:1px solid var(--border);background:rgba(255,255,255,0.04);color:var(--text);font-weight:700;font-size:.9rem;cursor:pointer;transition:var(--transition)}
+    .grip-rest-btn:hover{border-color:var(--accent)}
+    .grip-rest-btn--active{background:rgba(56,189,248,0.18);border-color:var(--accent);color:var(--accent)}
+    .grip-rest-timer{font-family:"Cascadia Code",monospace;font-size:clamp(2.5rem,9vw,4.5rem);font-weight:800;text-align:center;color:var(--accent);text-shadow:0 0 30px rgba(56,189,248,0.4)}
+    .grip-rest-actions{display:flex;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap}
+    .grip-pr-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:14px 0}
+    .grip-pr-list{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+    .grip-pr-item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;border-radius:var(--radius-sm);background:rgba(255,255,255,0.04);border:1px solid var(--border);font-size:.85rem}
+    .grip-pr-item--pr{border-color:var(--warn);background:rgba(251,191,36,0.08)}
+    .grip-pr-item__meta{color:var(--text-muted);font-size:.78rem}
+    .grip-pr-chart{width:100%;height:160px;display:block;margin-top:14px;border-radius:var(--radius-sm);background:rgba(0,0,0,0.2)}
+    .grip-pr-empty{text-align:center;color:var(--text-muted);font-size:.85rem;padding:16px}
+    .grip-hidden{display:none!important}
+    @media (max-width:480px){.grip-main-btn{min-width:150px}}
+  </style>
+</head>
+<body>
+  <div class="grip-app">
+    <div class="grip-canvas-wrap">
+      <canvas class="grip-canvas" id="gripCanvas" aria-hidden="true"></canvas>
+      <div class="grip-overlay">
+        <div class="grip-phase grip-phase--idle" id="gripPhase" aria-live="polite" role="status">اضغط ابدأ</div>
+        <div class="grip-timer" id="gripTimer" aria-live="off">00:00</div>
+        <div class="grip-detail" id="gripDetail">بروتوكول القبضة الحركية</div>
+      </div>
+    </div>
+
+    <div class="grip-body">
+      <div class="msh-tabs" role="tablist">
+        <button class="msh-tab msh-tab--active" data-tab="0" role="tab" aria-selected="true">البروتوكول</button>
+        <button class="msh-tab" data-tab="1" role="tab" aria-selected="false">الراحة و PRs</button>
+      </div>
+
+      <!-- Tab 1: Protocol -->
+      <div class="msh-panel msh-panel--active" data-panel="0">
+        <div class="grip-protocol">
+          <div class="grip-protocol__title">البروتوكول القابل للتعديل</div>
+          <div class="grip-phase-list" id="gripPhaseList"></div>
+          <div class="grip-config">
+            <div>
+              <label class="msh-label" for="cfgSqueeze">مدة الضغط (ث)</label>
+              <input type="number" id="cfgSqueeze" class="msh-input" min="1" max="30" value="5">
+            </div>
+            <div>
+              <label class="msh-label" for="cfgRelease">مدة الإفلات (ث)</label>
+              <input type="number" id="cfgRelease" class="msh-input" min="1" max="30" value="1">
+            </div>
+            <div>
+              <label class="msh-label" for="cfgReps">عدد العُدَد</label>
+              <input type="number" id="cfgReps" class="msh-input" min="1" max="50" value="15">
+            </div>
+            <div>
+              <label class="msh-label" for="cfgRest">راحة بين المجموعات (ث)</label>
+              <input type="number" id="cfgRest" class="msh-input" min="0" max="300" value="60">
+            </div>
+          </div>
+          <div class="grip-switches">
+            <label class="grip-switch"><input type="checkbox" id="speechToggle"> <span>الصوت العربي (اضغط/سيب/راحة/سريع)</span></label>
+          </div>
+          <div class="grip-speech-note" id="speechNote">الصوت العربي غير مثبت على ويندوز — النغمات الصوتية تعمل تلقائياً</div>
+        </div>
+        <div class="grip-controls-row" style="margin-top:14px">
+          <button class="grip-main-btn grip-main-btn--start" id="btnStart">▶️ ابدأ</button>
+          <button class="grip-main-btn grip-main-btn--pause grip-hidden" id="btnPause">⏸️ إيقاف</button>
+          <button class="grip-main-btn grip-main-btn--reset" id="btnReset">↺ إعادة</button>
+        </div>
+      </div>
+
+      <!-- Tab 2: Rest & PR -->
+      <div class="msh-panel" data-panel="1">
+        <div class="grip-protocol">
+          <div class="grip-protocol__title">مؤقت الراحة (كثافة عالية / حجم منخفض)</div>
+          <div class="grip-rest-presets" id="restPresets">
+            <button class="grip-rest-btn" data-rest="90">90 ث</button>
+            <button class="grip-rest-btn" data-rest="120">120 ث</button>
+            <button class="grip-rest-btn" data-rest="180">180 ث</button>
+          </div>
+          <div class="grip-rest-timer" id="restTimer">01:30</div>
+          <div class="grip-rest-actions">
+            <button class="msh-btn msh-btn--primary" id="restStart">▶️ ابدأ الراحة</button>
+            <button class="msh-btn msh-btn--ghost" id="restReset">↺ تصفير</button>
+          </div>
+        </div>
+
+        <div class="grip-protocol" style="margin-top:14px">
+          <div class="grip-protocol__title">سجل الأرقام القياسية (PR) — مقاومة / دمبل</div>
+          <div class="grip-pr-form">
+            <div>
+              <label class="msh-label" for="prName">التمرين</label>
+              <input type="text" id="prName" class="msh-input" placeholder="مثال: ضغط بنش" maxlength="40">
+            </div>
+            <div>
+              <label class="msh-label" for="prWeight">الوزن (كجم)</label>
+              <input type="number" id="prWeight" class="msh-input" min="0" step="0.5" placeholder="0">
+            </div>
+            <div>
+              <label class="msh-label" for="prReps">التكرارات</label>
+              <input type="number" id="prReps" class="msh-input" min="1" value="1">
+            </div>
+            <div style="display:flex;align-items:end">
+              <button class="msh-btn msh-btn--primary" id="prAdd" style="width:100%">➕ إضافة</button>
+            </div>
+          </div>
+          <canvas class="grip-pr-chart" id="prChart" aria-label="مخطط تقدم الأرقام القياسية"></canvas>
+          <div class="grip-pr-list" id="prList"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../shared.js"></script>
+  <script>
+  (() => {
+    'use strict';
+
+    const store = MSH.store('msh_grip_');
+
+    // ── Protocol config ─────────────────────────────────────────────────────────
+    let cfg = store.get('cfg', { squeeze: 5, release: 1, reps: 15, rest: 60, sets: 3 });
+    let speechOn = store.get('speechOn', false);
+
+    // ── Session state ───────────────────────────────────────────────────────────
+    let running = false, paused = false;
+    let queue = [];          // array of segment descriptors
+    let segIndex = 0;
+    let segStart = 0;        // Date.now() at segment start
+    let segElapsed = 0;      // accumulated elapsed before pause
+    let curSeg = null;
+    let squeezeComp = 0;     // 0..1 smoothed compression for canvas
+    let rapidPhase = 0;
+
+    // ── Elements ────────────────────────────────────────────────────────────────
+    const canvas = document.getElementById('gripCanvas');
+    const phaseEl = document.getElementById('gripPhase');
+    const timerEl = document.getElementById('gripTimer');
+    const detailEl = document.getElementById('gripDetail');
+    const btnStart = document.getElementById('btnStart');
+    const btnPause = document.getElementById('btnPause');
+    const btnReset = document.getElementById('btnReset');
+    const cfgSqueeze = document.getElementById('cfgSqueeze');
+    const cfgRelease = document.getElementById('cfgRelease');
+    const cfgReps = document.getElementById('cfgReps');
+    const cfgRest = document.getElementById('cfgRest');
+    const speechToggle = document.getElementById('speechToggle');
+    const speechNote = document.getElementById('speechNote');
+    const phaseListEl = document.getElementById('gripPhaseList');
+
+    // ── Arabic speech availability ──────────────────────────────────────────────
+    const arVoiceAvailable = () => {
+      try {
+        return window.speechSynthesis && speechSynthesis.getVoices().some(v => v.lang && v.lang.toLowerCase().startsWith('ar'));
+      } catch { return false; }
+    };
+    function speak(text) {
+      if (!speechOn || !arVoiceAvailable()) return;
+      try {
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = 'ar'; u.rate = 1.05; u.pitch = 1;
+        speechSynthesis.cancel(); speechSynthesis.speak(u);
+      } catch {}
+    }
+
+    // ── Audio cues (Web Audio via MSH.audio) ────────────────────────────────────
+    function cueSqueeze() { MSH.audio.beep(1200, 0.14, 'sine', 0.16); MSH.audio.beep(1600, 0.1, 'triangle', 0.1); speak('اضغط'); }
+    function cueRelease() { MSH.audio.beep(300, 0.22, 'sine', 0.12); speak('سيب'); }
+    function cueRest() { MSH.audio.chime(); speak('راحة'); }
+    function cueRapid() {
+      if (!window._gripRapidN) window._gripRapidN = 0;
+      const f = 700 + (window._gripRapidN % 6) * 90;
+      MSH.audio.beep(f, 0.06, 'square', 0.09);
+      window._gripRapidN++;
+      speak('سريع');
+    }
+    function cueGo() { MSH.audio.chime(); }
+
+    // ── Build segment queue from config ─────────────────────────────────────────
+    function buildQueue() {
+      const q = [];
+      // Phase 1: warmup 30s gentle reps (visual only, gentle squeeze/release cycle via sub-segments)
+      q.push({ type: 'warmup', dur: 30, label: 'إحماء خفيف', cls: 'grip-phase--release', detail: 'عدات لطيفة لإحماء القبضة' });
+      // Phase 2: sets × reps, squeeze/release, rest between sets
+      for (let s = 0; s < cfg.sets; s++) {
+        for (let r = 0; r < cfg.reps; r++) {
+          q.push({ type: 'squeeze', dur: cfg.squeeze, label: 'اضغط', cls: 'grip-phase--squeeze', detail: `المجموعة ${s + 1}/${cfg.sets} — العدة ${r + 1}/${cfg.reps}` });
+          q.push({ type: 'release', dur: cfg.release, label: 'سيب', cls: 'grip-phase--release', detail: `المجموعة ${s + 1}/${cfg.sets} — العدة ${r + 1}/${cfg.reps}` });
+        }
+        if (s < cfg.sets - 1 && cfg.rest > 0) {
+          q.push({ type: 'rest', dur: cfg.rest, label: 'راحة', cls: 'grip-phase--rest', detail: `استرح قبل المجموعة ${s + 2}` });
+        }
+      }
+      // Phase 3: rapid finish 30s
+      q.push({ type: 'rapid', dur: 30, label: 'سريع!', cls: 'grip-phase--rapid', detail: 'إنهاء سريع — عدات سريعة' });
+      return q;
+    }
+
+    // ── Canvas rendering ────────────────────────────────────────────────────────
+    const draw = MSH.canvas(canvas, (ctx) => {
+      const W = canvas.width, H = canvas.height;
+      const cx = W / 2, cy = H / 2;
+      const minDim = Math.min(W, H);
+      const now = Date.now();
+
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(0, 0, W, H);
+
+      // Determine color theme based on current segment
+      let theme = { r: 56, g: 189, b: 248 }; // teal/blue default
+      let targetComp = 0;
+      if (curSeg) {
+        if (curSeg.type === 'squeeze') { theme = { r: 248, g: 113, b: 113 }; targetComp = 1; }
+        else if (curSeg.type === 'release') { theme = { r: 52, g: 211, b: 153 }; targetComp = 0; }
+        else if (curSeg.type === 'rest') { theme = { r: 56, g: 189, b: 248 }; targetComp = 0; }
+        else if (curSeg.type === 'rapid') {
+          const pulse = (Math.sin(now / 60) + 1) / 2;
+          theme = { r: 251, g: 191 + Math.floor(pulse * 40), b: 36 }; targetComp = pulse;
+        } else if (curSeg.type === 'warmup') {
+          const pulse = (Math.sin(now / 400) + 1) / 2 * 0.35;
+          theme = { r: 52, g: 211, b: 153 }; targetComp = pulse;
+        }
+      }
+
+      // Smooth compression (drift-free via time-based lerp toward target)
+      squeezeComp += (targetComp - squeezeComp) * 0.12;
+
+      const glow = 0.4 + squeezeComp * 0.6;
+      const col = (a) => `rgba(${theme.r},${theme.g},${theme.b},${a})`;
+
+      // Background radial glow
+      const bgGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, minDim * 0.6);
+      bgGrad.addColorStop(0, col(0.14 * glow));
+      bgGrad.addColorStop(0.5, col(0.04 * glow));
+      bgGrad.addColorStop(1, 'transparent');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, W, H);
+
+      // Concentric pressure ring (compresses inward during squeeze)
+      const baseRing = minDim * 0.40;
+      const ringRadius = baseRing * (1 - squeezeComp * 0.22);
+      for (let i = 0; i < 3; i++) {
+        const rr = ringRadius * (1 - i * 0.09);
+        ctx.strokeStyle = col((0.5 - i * 0.12) * glow);
+        ctx.lineWidth = 3 - i * 0.7;
+        ctx.shadowColor = col(0.8);
+        ctx.shadowBlur = 18 * glow;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rr, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.shadowBlur = 0;
+
+      // Metallic coiled spring — vertical helix that compresses
+      const coilTop = cy - minDim * 0.30 * (1 - squeezeComp * 0.45);
+      const coilBot = cy + minDim * 0.30 * (1 - squeezeComp * 0.45);
+      const coilHeight = coilBot - coilTop;
+      const coils = 7;
+      const coilWidth = minDim * 0.16 * (1 + squeezeComp * 0.25);
+      const steps = 140;
+      ctx.lineWidth = Math.max(3, minDim * 0.012);
+      const springGrad = ctx.createLinearGradient(cx - coilWidth, 0, cx + coilWidth, 0);
+      springGrad.addColorStop(0, col(0.25));
+      springGrad.addColorStop(0.35, `rgba(255,255,255,${0.85 * glow})`);
+      springGrad.addColorStop(0.5, col(0.95 * glow));
+      springGrad.addColorStop(0.65, `rgba(255,255,255,${0.85 * glow})`);
+      springGrad.addColorStop(1, col(0.25));
+      ctx.strokeStyle = springGrad;
+      ctx.shadowColor = col(0.9);
+      ctx.shadowBlur = 22 * glow;
+      ctx.beginPath();
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const y = coilTop + t * coilHeight;
+        const ang = t * coils * Math.PI * 2 + now / 900;
+        const x = cx + Math.sin(ang) * coilWidth;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // End caps
+      ctx.fillStyle = springGrad;
+      [coilTop, coilBot].forEach(y => {
+        ctx.beginPath();
+        ctx.ellipse(cx, y, coilWidth * 0.9, coilWidth * 0.32, 0, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Rapid reps electric sparks
+      if (curSeg && curSeg.type === 'rapid') {
+        for (let i = 0; i < 6; i++) {
+          const a = now / 200 + i * Math.PI / 3;
+          const rr = ringRadius * (1.05 + Math.sin(now / 120 + i) * 0.08);
+          ctx.fillStyle = `rgba(251,220,120,${0.5 + Math.sin(now / 90 + i) * 0.4})`;
+          ctx.beginPath();
+          ctx.arc(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, minDim * 0.012, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    });
+
+    // ── Phase list rendering ─────────────────────────────────────────────────────
+    function renderPhaseList() {
+      phaseListEl.innerHTML = '';
+      const items = [
+        { label: 'المرحلة 1', name: 'إحماء خفيف', meta: '30 ث' },
+        { label: 'المرحلة 2', name: `${cfg.sets} مجموعات × ${cfg.reps} عدة`, meta: `${cfg.squeeze}ث ضغط → ${cfg.release}ث إفلات` },
+        { label: 'الراحة', name: 'بين المجموعات', meta: `${cfg.rest} ث` },
+        { label: 'المرحلة 3', name: 'إنهاء سريع', meta: '30 ث عدات سريعة' },
+      ];
+      items.forEach(it => {
+        const d = document.createElement('div');
+        d.className = 'grip-phase-item';
+        d.innerHTML = `<b>${it.label}: ${it.name}</b><span>${it.meta}</span>`;
+        phaseListEl.appendChild(d);
+      });
+    }
+
+    // ── Timer / UI ───────────────────────────────────────────────────────────────
+    function fmt(sec) {
+      sec = Math.max(0, Math.ceil(sec));
+      const m = Math.floor(sec / 60).toString().padStart(2, '0');
+      const s = (sec % 60).toString().padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function setPhaseUI(seg, remainMs) {
+      if (!seg) return;
+      phaseEl.textContent = seg.label;
+      phaseEl.className = 'grip-phase ' + seg.cls;
+      timerEl.textContent = fmt(remainMs / 1000);
+      detailEl.textContent = seg.detail;
+    }
+
+    // ── Segment engine ────────────────────────────────────────────────────────────
+    function startSegment(i) {
+      segIndex = i;
+      curSeg = queue[i];
+      segStart = Date.now();
+      segElapsed = 0;
+      // fire cue
+      if (curSeg.type === 'squeeze') cueSqueeze();
+      else if (curSeg.type === 'release') cueRelease();
+      else if (curSeg.type === 'rest') cueRest();
+      else if (curSeg.type === 'rapid') cueRapid();
+      else if (curSeg.type === 'warmup') MSH.audio.beep(520, 0.12, 'sine', 0.1);
+      setPhaseUI(curSeg, curSeg.dur * 1000);
+      // highlight phase list
+      highlightList();
+    }
+
+    function highlightList() {
+      // optional subtle highlight not critical
+    }
+
+    let lastRapidCue = 0;
+    function tick() {
+      if (running && !paused && curSeg) {
+        const elapsed = segElapsed + (Date.now() - segStart);
+        const remain = curSeg.dur * 1000 - elapsed;
+        if (curSeg.type === 'rapid') {
+          if (elapsed - lastRapidCue > 650) { lastRapidCue = elapsed; cueRapid(); }
+        }
+        if (remain <= 0) {
+          if (segIndex + 1 < queue.length) {
+            startSegment(segIndex + 1);
+          } else {
+            finishSession();
+          }
+        } else {
+          setPhaseUI(curSeg, remain);
+        }
+      }
+      requestAnimationFrame(tick);
+    }
+
+    function startSession() {
+      if (running) return;
+      readConfig();
+      queue = buildQueue();
+      running = true; paused = false;
+      lastRapidCue = 0;
+      cueGo();
+      startSegment(0);
+      btnStart.classList.add('grip-hidden');
+      btnPause.classList.remove('grip-hidden');
+      btnPause.textContent = '⏸️ إيقاف';
+      btnPause.classList.remove('grip-main-btn--start');
+      btnPause.classList.add('grip-main-btn--pause');
+    }
+
+    function pauseSession() {
+      if (!running) return;
+      paused = !paused;
+      if (paused) {
+        segElapsed += Date.now() - segStart;
+        btnPause.textContent = '▶️ استئناف';
+        btnPause.classList.remove('grip-main-btn--pause');
+        btnPause.classList.add('grip-main-btn--start');
+      } else {
+        segStart = Date.now();
+        btnPause.textContent = '⏸️ إيقاف';
+        btnPause.classList.remove('grip-main-btn--start');
+        btnPause.classList.add('grip-main-btn--pause');
+      }
+    }
+
+    function resetSession() {
+      running = false; paused = false; curSeg = null; queue = []; segIndex = 0;
+      squeezeComp = 0;
+      phaseEl.textContent = 'اضغط ابدأ';
+      phaseEl.className = 'grip-phase grip-phase--idle';
+      timerEl.textContent = '00:00';
+      detailEl.textContent = 'بروتوكول القبضة الحركية';
+      btnStart.classList.remove('grip-hidden');
+      btnPause.classList.add('grip-hidden');
+    }
+
+    function finishSession() {
+      resetSession();
+      MSH.audio.chime();
+      MSH.toast('💪 انتهى بروتوكول القبضة');
+    }
+
+    // ── Config read/persist ───────────────────────────────────────────────────────
+    function readConfig() {
+      cfg.squeeze = Math.max(1, parseInt(cfgSqueeze.value) || 5);
+      cfg.release = Math.max(1, parseInt(cfgRelease.value) || 1);
+      cfg.reps = Math.max(1, parseInt(cfgReps.value) || 15);
+      cfg.rest = Math.max(0, parseInt(cfgRest.value) || 0);
+      store.set('cfg', cfg);
+      renderPhaseList();
+    }
+
+    // ── Tab 2: Rest timer ─────────────────────────────────────────────────────────
+    let restDuration = store.get('restDuration', 90);
+    let restEnd = 0, restRunning = false, restPaused = false, restRemainMs = 0;
+    const restTimerEl = document.getElementById('restTimer');
+    const restPresetsEl = document.getElementById('restPresets');
+    const restStartBtn = document.getElementById('restStart');
+    const restResetBtn = document.getElementById('restReset');
+
+    function highlightRestPreset() {
+      restPresetsEl.querySelectorAll('.grip-rest-btn').forEach(b => {
+        b.classList.toggle('grip-rest-btn--active', parseInt(b.dataset.rest) === restDuration);
+      });
+    }
+    function renderRestTimer() {
+      restTimerEl.textContent = fmt(restRemainMs / 1000);
+    }
+    function restTick() {
+      if (restRunning && !restPaused) {
+        restRemainMs = restEnd - Date.now();
+        if (restRemainMs <= 0) {
+          restRemainMs = 0; restRunning = false;
+          restStartBtn.textContent = '▶️ ابدأ الراحة';
+          MSH.audio.chime(); MSH.toast('⏱️ انتهت الراحة — جاهز للمجموعة');
+        }
+        renderRestTimer();
+      }
+      requestAnimationFrame(restTick);
+    }
+    restPresetsEl.querySelectorAll('.grip-rest-btn').forEach(b => {
+      b.onclick = () => {
+        restDuration = parseInt(b.dataset.rest);
+        store.set('restDuration', restDuration);
+        restRunning = false; restPaused = false;
+        restRemainMs = restDuration * 1000;
+        highlightRestPreset(); renderRestTimer();
+        restStartBtn.textContent = '▶️ ابدأ الراحة';
+      };
+    });
+    restStartBtn.onclick = () => {
+      if (restRunning && !restPaused) { // pause
+        restPaused = true; restStartBtn.textContent = '▶️ استئناف';
+      } else if (restRunning && restPaused) { // resume
+        restPaused = false; restEnd = Date.now() + restRemainMs; restStartBtn.textContent = '⏸️ إيقاف';
+      } else { // start
+        restRunning = true; restPaused = false;
+        restRemainMs = restDuration * 1000; restEnd = Date.now() + restRemainMs;
+        restStartBtn.textContent = '⏸️ إيقاف';
+        MSH.audio.beep(600, 0.1, 'sine', 0.12);
+      }
+    };
+    restResetBtn.onclick = () => {
+      restRunning = false; restPaused = false;
+      restRemainMs = restDuration * 1000;
+      restStartBtn.textContent = '▶️ ابدأ الراحة';
+      renderRestTimer();
+    };
+
+    // ── Tab 2: PR tracker ─────────────────────────────────────────────────────────
+    let prs = store.get('prs', []); // {id,name,weight,reps,ts}
+    const prNameEl = document.getElementById('prName');
+    const prWeightEl = document.getElementById('prWeight');
+    const prRepsEl = document.getElementById('prReps');
+    const prAddBtn = document.getElementById('prAdd');
+    const prListEl = document.getElementById('prList');
+    const prChart = document.getElementById('prChart');
+
+    function savePRs() { store.set('prs', prs); }
+
+    function renderPRList() {
+      prListEl.innerHTML = '';
+      if (!prs.length) {
+        prListEl.innerHTML = '<div class="grip-pr-empty">لا توجد أرقام قياسية بعد — أضف أول تمرين</div>';
+        return;
+      }
+      // compute best weight per exercise for PR badge
+      const bestByName = {};
+      prs.forEach(p => { const k = p.name.trim(); if (!(k in bestByName) || p.weight > bestByName[k]) bestByName[k] = p.weight; });
+      // newest first
+      [...prs].reverse().forEach(p => {
+        const isPR = p.weight >= bestByName[p.name.trim()] && p.weight > 0;
+        const d = document.createElement('div');
+        d.className = 'grip-pr-item' + (isPR ? ' grip-pr-item--pr' : '');
+        const date = new Date(p.ts).toLocaleDateString('ar');
+        d.innerHTML = `<span><b>${escapeHtml(p.name)}</b> ${isPR ? '🏆' : ''}<div class="grip-pr-item__meta">${date}</div></span>` +
+          `<span class="msh-mono">${p.weight} كجم × ${p.reps}</span>`;
+        // delete button
+        const del = document.createElement('button');
+        del.className = 'msh-btn msh-btn--danger'; del.style.padding = '4px 10px'; del.style.fontSize = '.75rem';
+        del.textContent = 'حذف';
+        del.onclick = () => { prs = prs.filter(x => x.id !== p.id); savePRs(); renderPRList(); drawChart(); };
+        d.appendChild(del);
+        prListEl.appendChild(d);
+      });
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function addPR() {
+      const name = prNameEl.value.trim();
+      const weight = parseFloat(prWeightEl.value);
+      const reps = Math.max(1, parseInt(prRepsEl.value) || 1);
+      if (!name || isNaN(weight) || weight < 0) { MSH.toast('أدخل التمرين والوزن'); return; }
+      const prevBest = prs.filter(p => p.name.trim() === name).reduce((m, p) => Math.max(m, p.weight), 0);
+      prs.push({ id: Date.now() + Math.random(), name, weight, reps, ts: Date.now() });
+      savePRs();
+      prNameEl.value = ''; prWeightEl.value = ''; prRepsEl.value = '1';
+      renderPRList(); drawChart();
+      if (weight > prevBest && prevBest > 0) { MSH.audio.chime(); MSH.toast('🏆 رقم قياسي جديد!'); }
+      else MSH.toast('✅ تمت الإضافة');
+    }
+
+    function drawChart() {
+      const ctx = prChart.getContext('2d');
+      const W = prChart.width, H = prChart.height;
+      ctx.clearRect(0, 0, W, H);
+      // group by exercise -> best weight series over time
+      const byName = {};
+      prs.forEach(p => { (byName[p.name.trim()] = byName[p.name.trim()] || []).push(p); });
+      const names = Object.keys(byName);
+      if (!names.length) {
+        ctx.fillStyle = 'rgba(148,163,184,0.6)';
+        ctx.font = '13px "Segoe UI",Tahoma,sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('المخطط يظهر بعد إضافة أرقام', W / 2, H / 2);
+        return;
+      }
+      const pad = 30;
+      // build running-best per exercise
+      const palette = ['#38bdf8', '#34d399', '#fbbf24', '#f87171', '#818cf8', '#f472b6'];
+      let globalMax = 1;
+      const series = names.map((nm, idx) => {
+        const arr = byName[nm].slice().sort((a, b) => a.ts - b.ts);
+        let best = 0; const pts = arr.map(p => { best = Math.max(best, p.weight); globalMax = Math.max(globalMax, best); return best; });
+        return { nm, pts, color: palette[idx % palette.length] };
+      });
+      // axes
+      ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(pad, H - pad); ctx.lineTo(W - pad, H - pad); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(pad, pad); ctx.lineTo(pad, H - pad); ctx.stroke();
+      ctx.fillStyle = 'rgba(148,163,184,0.8)';
+      ctx.font = '11px monospace'; ctx.textAlign = 'right';
+      ctx.fillText(globalMax.toFixed(0), pad - 4, pad + 4);
+      ctx.fillText('0', pad - 4, H - pad);
+      series.forEach(s => {
+        const n = s.pts.length;
+        ctx.strokeStyle = s.color; ctx.lineWidth = 2; ctx.beginPath();
+        s.pts.forEach((v, i) => {
+          const x = n === 1 ? (pad + W - pad) / 2 : pad + (i / (n - 1)) * (W - pad * 2);
+          const y = H - pad - (v / globalMax) * (H - pad * 2);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+        // dots
+        s.pts.forEach((v, i) => {
+          const x = n === 1 ? (pad + W - pad) / 2 : pad + (i / (n - 1)) * (W - pad * 2);
+          const y = H - pad - (v / globalMax) * (H - pad * 2);
+          ctx.fillStyle = s.color; ctx.beginPath(); ctx.arc(x, y, 3, 0, Math.PI * 2); ctx.fill();
+        });
+      });
+    }
+
+    function sizeChart() {
+      const r = Math.min(window.devicePixelRatio || 1, 1.5);
+      const rect = prChart.getBoundingClientRect();
+      prChart.width = Math.max(1, Math.floor(rect.width * r));
+      prChart.height = Math.max(1, Math.floor(rect.height * r));
+      drawChart();
+    }
+
+    // ── Tabs ──────────────────────────────────────────────────────────────────────
+    const tabs = document.querySelectorAll('.msh-tab');
+    const panels = document.querySelectorAll('.msh-panel');
+    tabs.forEach(t => {
+      t.onclick = () => {
+        tabs.forEach(x => { x.classList.remove('msh-tab--active'); x.setAttribute('aria-selected', 'false'); });
+        t.classList.add('msh-tab--active'); t.setAttribute('aria-selected', 'true');
+        panels.forEach(p => p.classList.toggle('msh-panel--active', p.dataset.panel === t.dataset.tab));
+        if (t.dataset.tab === '1') setTimeout(sizeChart, 30);
+      };
+    });
+
+    // ── Wire up ─────────────────────────────────────────────────────────────────
+    btnStart.onclick = startSession;
+    btnPause.onclick = pauseSession;
+    btnReset.onclick = resetSession;
+    [cfgSqueeze, cfgRelease, cfgReps, cfgRest].forEach(el => el.onchange = () => { if (!running) readConfig(); });
+    prAddBtn.onclick = addPR;
+    [prNameEl, prWeightEl, prRepsEl].forEach(el => el.onkeydown = e => { if (e.key === 'Enter') addPR(); });
+    window.addEventListener('resize', () => { if (panels[1].classList.contains('msh-panel--active')) sizeChart(); });
+
+    speechToggle.onchange = () => {
+      speechOn = speechToggle.checked;
+      store.set('speechOn', speechOn);
+      if (speechOn && !arVoiceAvailable()) {
+        speechNote.classList.add('grip-speech-note--show');
+        speechToggle.checked = false; speechOn = false; store.set('speechOn', false);
+      } else {
+        speechNote.classList.remove('grip-speech-note--show');
+      }
+    };
+
+    document.addEventListener('keydown', e => {
+      if (e.target.tagName === 'INPUT') return;
+      if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!panels[0].classList.contains('msh-panel--active')) return; running ? pauseSession() : startSession(); }
+      else if (e.key === 'Escape') resetSession();
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && running && !paused) pauseSession();
+    });
+
+    // ── Init ──────────────────────────────────────────────────────────────────────
+    cfgSqueeze.value = cfg.squeeze; cfgRelease.value = cfg.release;
+    cfgReps.value = cfg.reps; cfgRest.value = cfg.rest;
+    if (speechOn && !arVoiceAvailable()) { speechOn = false; speechToggle.checked = false; store.set('speechOn', false); }
+    else { speechToggle.checked = speechOn; if (speechOn) speechNote.classList.remove('grip-speech-note--show'); }
+    if (speechSynthesis) speechSynthesis.onvoiceschanged = () => {
+      if (speechToggle.checked && !arVoiceAvailable()) { speechNote.classList.add('grip-speech-note--show'); speechToggle.checked = false; speechOn = false; store.set('speechOn', false); }
+    };
+    renderPhaseList();
+    renderPRList();
+    restRemainMs = restDuration * 1000;
+    highlightRestPreset(); renderRestTimer();
+    requestAnimationFrame(tick);
+    requestAnimationFrame(restTick);
+  })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>تصور التنفس الموجه</title>
+  <link rel="stylesheet" href="../shared.css">
+  <style>
+    .breath-app{min-height:100vh;display:flex;flex-direction:column;overflow:hidden;background:var(--bg)}
+    .breath-canvas{flex:1;display:block;width:100%;height:100%}
+    .breath-ui{position:fixed;inset:0;display:flex;flex-direction:column;pointer-events:none;z-index:10}
+    .breath-topbar{pointer-events:auto;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+    .breath-center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;padding:20px;text-align:center}
+    .phase-text{font-size:clamp(1.5rem,5vw,3rem);font-weight:700;color:var(--text);text-shadow:0 0 30px currentColor;transition:color .6s ease,opacity .4s ease;min-height:1.2em}
+    .phase-text--inhale{color:#38bdf8;text-shadow:0 0 40px rgba(56,189,248,0.6)}
+    .phase-text--hold{color:#818cf8;text-shadow:0 0 40px rgba(129,140,248,0.6)}
+    .phase-text--exhale{color:#34d399;text-shadow:0 0 40px rgba(52,211,153,0.6)}
+    .phase-sub{font-size:clamp(.9rem,2.5vw,1.2rem);color:var(--text-muted);margin-top:8px;min-height:1.2em;transition:opacity .4s ease}
+    .breath-timer{font-family:"Cascadia Code",monospace;font-size:clamp(1.5rem,4vw,2.5rem);font-weight:700;color:var(--accent);margin-top:16px;text-shadow:0 0 20px rgba(56,189,248,0.4)}
+    .protocol-selector{pointer-events:auto;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:24px}
+    .protocol-btn{padding:10px 18px;border-radius:var(--radius-sm);border:1px solid var(--border);background:rgba(255,255,255,0.04);color:var(--text);font-weight:600;font-size:.85rem;cursor:pointer;transition:var(--transition);white-space:nowrap}
+    .protocol-btn:hover{border-color:var(--accent);background:rgba(56,189,248,0.1)}
+    .protocol-btn.active{background:rgba(56,189,248,0.18);border-color:var(--accent);color:var(--accent);box-shadow:0 0 20px rgba(56,189,248,0.2)}
+    .breath-bottombar{pointer-events:auto;padding:16px;display:flex;flex-direction:column;gap:12px;align-items:center}
+    .controls-row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+    .control-group{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center}
+    .control-label{font-size:.8rem;color:var(--text-muted);white-space:nowrap}
+    .duration-btns{display:flex;gap:6px}
+    .duration-btn{padding:6px 14px;border-radius:999px;border:1px solid var(--border);background:rgba(255,255,255,0.04);color:var(--text-muted);font-weight:600;font-size:.8rem;cursor:pointer;transition:var(--transition)}
+    .duration-btn:hover{border-color:var(--accent);color:var(--accent)}
+    .duration-btn.active{background:rgba(56,189,248,0.18);border-color:var(--accent);color:var(--accent)}
+    .main-btn{padding:14px 32px;border-radius:var(--radius);font-weight:700;font-size:1rem;border:none;cursor:pointer;transition:var(--transition);min-width:180px}
+    .main-btn--start{background:linear-gradient(135deg,var(--ok),#10b981);color:#05100a}
+    .main-btn--start:hover{filter:brightness(1.1);transform:translateY(-2px);box-shadow:0 8px 24px rgba(52,211,153,0.3)}
+    .main-btn--pause{background:linear-gradient(135deg,var(--warn),#f59e0b);color:#05100a}
+    .main-btn--pause:hover{filter:brightness(1.1);transform:translateY(-2px);box-shadow:0 8px 24px rgba(251,191,36,0.3)}
+    .main-btn--reset{background:rgba(248,113,113,0.18);color:var(--danger);border:1px solid rgba(248,113,113,0.3)}
+    .main-btn--reset:hover{background:rgba(248,113,113,0.3)}
+    .zen-toggle{display:flex;align-items:center;gap:8px;font-size:.85rem;color:var(--text-muted);cursor:pointer;user-select:none}
+    .zen-toggle input{width:18px;height:18px;accent-color:var(--accent);cursor:pointer}
+    .custom-modal{pointer-events:auto;position:fixed;inset:0;background:rgba(0,0,0,0.7);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;z-index:100;opacity:0;visibility:hidden;transition:opacity .2s ease,visibility .2s ease}
+    .custom-modal.open{opacity:1;visibility:visible}
+    .custom-panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:24px;max-width:360px;width:90%;box-shadow:var(--shadow);animation:slideUp .3s cubic-bezier(.4,0,.2,1)}
+    @keyframes slideUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+    .custom-inputs{display:grid;gap:12px;margin:16px 0}
+    .custom-actions{display:flex;gap:12px;justify-content:flex-end}
+    @media (max-width:480px){
+      .breath-topbar{padding:10px 12px}
+      .phase-text{font-size:clamp(1.2rem,6vw,2.2rem)}
+      .protocol-btn{padding:8px 14px;font-size:.8rem}
+      .main-btn{padding:12px 24px;font-size:.95rem;min-width:160px}
+    }
+    @media (prefers-reduced-motion:reduce){
+      *{animation:none!important;transition:none!important}
+    }
+  </style>
+</head>
+<body>
+  <canvas class="breath-canvas" id="breathCanvas" aria-hidden="true"></canvas>
+
+  <div class="breath-ui">
+    <header class="breath-topbar">
+      <a class="msh-topbar__home" href="../index.html">← الرئيسية</a>
+      <div class="msh-topbar__title">تصور التنفس الموجه</div>
+    </header>
+
+    <div class="breath-center">
+      <div class="phase-text" id="phaseText" aria-live="polite" role="status">اضغط ابدأ</div>
+      <div class="phase-sub" id="phaseSub">اختر بروتوكولاً واضغط ابدأ للبدء</div>
+      <div class="breath-timer" id="sessionTimer" aria-live="off">00:00</div>
+
+      <div class="protocol-selector" role="radiogroup" aria-label="بروتوكول التنفس">
+        <button class="protocol-btn active" data-protocol="box" role="radio" aria-checked="true">تنفس الصندوق (4-4-4-4)</button>
+        <button class="protocol-btn" data-protocol="478" role="radio" aria-checked="false">تهدئة سريعة / قبل النوم (4-7-8)</button>
+        <button class="protocol-btn" data-protocol="sigh" role="radio" aria-checked="false">التنهيدة الفسيولوجية (شهيق مزدوج + زفير طويل)</button>
+        <button class="protocol-btn" data-protocol="custom" role="radio" aria-checked="false">مخصص</button>
+      </div>
+    </div>
+
+    <footer class="breath-bottombar">
+      <div class="controls-row">
+        <div class="control-group">
+          <span class="control-label">المدة:</span>
+          <div class="duration-btns" role="radiogroup" aria-label="مدة الجلسة">
+            <button class="duration-btn active" data-duration="120" role="radio" aria-checked="true">2 د</button>
+            <button class="duration-btn" data-duration="180" role="radio" aria-checked="false">3 د</button>
+            <button class="duration-btn" data-duration="300" role="radio" aria-checked="false">5 د</button>
+          </div>
+        </div>
+      </div>
+      <div class="controls-row">
+        <button class="main-btn main-btn--start" id="btnStart" aria-label="بدء الجلسة">▶️ ابدأ</button>
+        <button class="main-btn main-btn--pause hidden" id="btnPause" aria-label="إيقاف مؤقت">⏸️ إيقاف</button>
+        <button class="main-btn main-btn--reset" id="btnReset" aria-label="إعادة تعيين">↺ إعادة تعيين</button>
+      </div>
+      <label class="zen-toggle">
+        <input type="checkbox" id="zenToggle" aria-label="وضع الزن الصامت"> <span>وضع زن (صامت، بدون نصوص)</span>
+      </label>
+    </footer>
+  </div>
+
+  <div class="custom-modal" id="customModal" role="dialog" aria-modal="true" aria-labelledby="customTitle">
+    <div class="custom-panel">
+      <h3 id="customTitle" style="margin:0 0 8px;text-align:center">بروتوكول مخصص</h3>
+      <p style="font-size:.85rem;color:var(--text-muted);text-align:center;margin-bottom:16px">أدخل الثوانِ لكل مرحلة (0 لتخطي المرحلة)</p>
+      <div class="custom-inputs">
+        <div class="msh-label"><label for="cInhale" class="msh-label">شهيق (ثواني)</label><input type="number" id="cInhale" class="msh-input" min="0" max="30" value="4"></div>
+        <div class="msh-label"><label for="cHold1" class="msh-label">حبس بعد الشهيق (ثواني)</label><input type="number" id="cHold1" class="msh-input" min="0" max="30" value="4"></div>
+        <div class="msh-label"><label for="cExhale" class="msh-label">زفير (ثواني)</label><input type="number" id="cExhale" class="msh-input" min="0" max="30" value="4"></div>
+        <div class="msh-label"><label for="cHold2" class="msh-label">حبس بعد الزفير (ثواني)</label><input type="number" id="cHold2" class="msh-input" min="0" max="30" value="4"></div>
+        <div class="msh-label"><label for="cInhale2" class="msh-label">شهيق ثاني (للتنهيدة، ثواني)</label><input type="number" id="cInhale2" class="msh-input" min="0" max="30" value="0"></div>
+      </div>
+      <div class="custom-actions">
+        <button class="msh-btn msh-btn--ghost" id="customCancel">إلغاء</button>
+        <button class="msh-btn msh-btn--primary" id="customApply">تطبيق</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../shared.js"></script>
+  <script>
+  (() => {
+    'use strict';
+
+    // ── Protocols ──────────────────────────────────────────────────────────────
+    const PROTOCOLS = {
+      box: { name: 'تنفس الصندوق', phases: ['inhale', 'hold', 'exhale', 'hold2'], durations: [4, 4, 4, 4], labels: { inhale: 'شهيق عميق...', hold: 'احبس النفس...', exhale: 'زفير هادئ...', hold2: 'احبس النفس...' } },
+      478: { name: '4-7-8', phases: ['inhale', 'hold', 'exhale'], durations: [4, 7, 8], labels: { inhale: 'شهيق عميق...', hold: 'احبس النفس...', exhale: 'زفير هادئ طويل...' } },
+      sigh: { name: 'التنهيدة الفسيولوجية', phases: ['inhale', 'inhale2', 'exhale'], durations: [4, 1, 8], labels: { inhale: 'شهيق أول...', inhale2: 'شهيق تكميلي...', exhale: 'زفير طويل مسترخٍ...' } },
+      custom: { name: 'مخصص', phases: ['inhale', 'hold', 'exhale', 'hold2', 'inhale2'], durations: [4, 4, 4, 4, 0], labels: { inhale: 'شهيق...', hold: 'احبس...', exhale: 'زفير...', hold2: 'احبس...', inhale2: 'شهيق إضافي...' } },
+    };
+
+    const PHASE_ORDER = ['inhale', 'hold', 'exhale', 'hold2', 'inhale2'];
+    const PHASE_CLASSES = { inhale: 'phase-text--inhale', hold: 'phase-text--hold', hold2: 'phase-text--hold', exhale: 'phase-text--exhale', inhale2: 'phase-text--inhale' };
+
+    // ── State ──────────────────────────────────────────────────────────────────
+    const store = MSH.store('msh_breathing');
+    let protocol = store.get('protocol', 'box');
+    let sessionDuration = store.get('sessionDuration', 180); // seconds
+    let zenMode = store.get('zenMode', false);
+    let customDurations = store.get('customDurations', [4, 4, 4, 4, 0]);
+
+    let running = false, paused = false;
+    let sessionEnd = 0, phaseStart = 0, phaseIndex = 0, phaseElapsed = 0;
+    let currentPhase = 'inhale', phaseDuration = 0;
+
+    // Audio
+    let audioCtx = null, audioUnlocked = false;
+    let osc = null, gainNode = null, lfo = null;
+
+    // ── Canvas ─────────────────────────────────────────────────────────────────
+    const canvas = document.getElementById('breathCanvas');
+    const ctx = canvas.getContext('2d');
+    let particles = [];
+    let lastDraw = 0;
+
+    // ── DOM ────────────────────────────────────────────────────────────────────
+    const phaseText = document.getElementById('phaseText');
+    const phaseSub = document.getElementById('phaseSub');
+    const sessionTimer = document.getElementById('sessionTimer');
+    const btnStart = document.getElementById('btnStart');
+    const btnPause = document.getElementById('btnPause');
+    const btnReset = document.getElementById('btnReset');
+    const zenToggle = document.getElementById('zenToggle');
+    const protocolBtns = document.querySelectorAll('.protocol-btn');
+    const durationBtns = document.querySelectorAll('.duration-btn');
+    const customModal = document.getElementById('customModal');
+    const customCancel = document.getElementById('customCancel');
+    const customApply = document.getElementById('customApply');
+    const cInhale = document.getElementById('cInhale');
+    const cHold1 = document.getElementById('cHold1');
+    const cExhale = document.getElementById('cExhale');
+    const cHold2 = document.getElementById('cHold2');
+    const cInhale2 = document.getElementById('cInhale2');
+
+    // ── Audio Helpers ──────────────────────────────────────────────────────────
+    function ensureAudio() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (!audioUnlocked && audioCtx.state === 'suspended') {
+        const unlock = () => { audioCtx.resume(); audioUnlocked = true; document.removeEventListener('pointerdown', unlock); document.removeEventListener('keydown', unlock); };
+        document.addEventListener('pointerdown', unlock, { once: true, passive: true });
+        document.addEventListener('keydown', unlock, { once: true, passive: true });
+      }
+      return audioCtx;
+    }
+
+    function startTone(baseFreq, targetFreq, duration) {
+      if (zenMode) return;
+      const c = ensureAudio();
+      if (!c) return;
+      stopTone();
+      osc = c.createOscillator();
+      gainNode = c.createGain();
+      lfo = c.createOscillator();
+      const lfoGain = c.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = baseFreq;
+      gainNode.gain.setValueAtTime(0, c.currentTime);
+      gainNode.gain.linearRampToValueAtTime(0.08, c.currentTime + 0.1);
+      gainNode.gain.exponentialRampToValueAtTime(0.001, c.currentTime + duration + 0.5);
+      lfo.type = 'sine';
+      lfo.frequency.value = 0.15;
+      lfoGain.gain.value = 1.5;
+      lfo.connect(lfoGain).connect(osc.frequency);
+      osc.connect(gainNode).connect(c.destination);
+      osc.start();
+      lfo.start();
+      // Sweep frequency
+      osc.frequency.setValueAtTime(baseFreq, c.currentTime);
+      osc.frequency.linearRampToValueAtTime(targetFreq, c.currentTime + duration);
+    }
+
+    function stopTone() {
+      if (osc) { try { osc.stop(); osc.disconnect(); } catch {} osc = null; }
+      if (gainNode) { try { gainNode.disconnect(); } catch {} gainNode = null; }
+      if (lfo) { try { lfo.stop(); lfo.disconnect(); } catch {} lfo = null; }
+    }
+
+    function playPhaseSound(phase, dur) {
+      if (zenMode) return;
+      switch (phase) {
+        case 'inhale': startTone(220, 440, dur); break;
+        case 'inhale2': startTone(330, 494, dur); break;
+        case 'hold': case 'hold2': startTone(440, 440, dur); break;
+        case 'exhale': startTone(440, 165, dur); break;
+      }
+    }
+
+    // ── Canvas Drawing ─────────────────────────────────────────────────────────
+    function resizeCanvas() {
+      const r = Math.min(window.devicePixelRatio || 1, 1.5);
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = Math.max(1, Math.floor(rect.width * r));
+      canvas.height = Math.max(1, Math.floor(rect.height * r));
+      canvas.style.width = rect.width + 'px';
+      canvas.style.height = rect.height + 'px';
+    }
+
+    function spawnParticles(count, phase) {
+      const cx = canvas.width / 2, cy = canvas.height / 2;
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const dist = (Math.random() * 0.3 + 0.2) * Math.min(canvas.width, canvas.height) * 0.4;
+        particles.push({
+          x: cx + Math.cos(angle) * dist * 0.1,
+          y: cy + Math.sin(angle) * dist * 0.1,
+          vx: Math.cos(angle) * (Math.random() * 0.5 + 0.2),
+          vy: Math.sin(angle) * (Math.random() * 0.5 + 0.2),
+          life: 1,
+          decay: Math.random() * 0.008 + 0.004,
+          size: Math.random() * 3 + 1,
+          hue: phase === 'inhale' || phase === 'inhale2' ? 200 + Math.random() * 40 : phase === 'exhale' ? 140 + Math.random() * 30 : 250 + Math.random() * 40,
+          alpha: Math.random() * 0.5 + 0.3,
+          orbitAngle: angle,
+          orbitSpeed: (Math.random() - 0.5) * 0.005,
+          orbitRadius: dist,
+        });
+      }
+    }
+
+    function drawLotus(phaseProgress, phase) {
+      const cx = canvas.width / 2, cy = canvas.height / 2;
+      const minDim = Math.min(canvas.width, canvas.height);
+      const baseRadius = minDim * 0.18;
+      const maxRadius = minDim * 0.42;
+      const radius = baseRadius + (maxRadius - baseRadius) * phaseProgress;
+
+      // Background glow layers
+      const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, maxRadius * 1.2);
+      if (phase === 'inhale' || phase === 'inhale2') {
+        grad.addColorStop(0, 'rgba(56,189,248,0.12)');
+        grad.addColorStop(0.5, 'rgba(56,189,248,0.04)');
+        grad.addColorStop(1, 'transparent');
+      } else if (phase === 'exhale') {
+        grad.addColorStop(0, 'rgba(52,211,153,0.12)');
+        grad.addColorStop(0.5, 'rgba(52,211,153,0.04)');
+        grad.addColorStop(1, 'transparent');
+      } else {
+        grad.addColorStop(0, 'rgba(129,140,248,0.1)');
+        grad.addColorStop(0.5, 'rgba(129,140,248,0.03)');
+        grad.addColorStop(1, 'transparent');
+      }
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Petals - layered geometric lotus
+      const petalCount = 8;
+      const time = Date.now() / 1000;
+      for (let layer = 0; layer < 3; layer++) {
+        const layerRadius = radius * (0.6 + layer * 0.2);
+        const layerPetals = petalCount - layer * 2;
+        const rotationOffset = time * (0.05 + layer * 0.02) * (layer % 2 === 0 ? 1 : -1);
+        for (let i = 0; i < layerPetals; i++) {
+          const angle = (i / layerPetals) * Math.PI * 2 + rotationOffset;
+          const petalLen = layerRadius * (0.8 + Math.sin(time * 2 + i) * 0.1);
+          const petalW = layerRadius * 0.25;
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(angle);
+          const gradPetal = ctx.createLinearGradient(0, 0, 0, petalLen);
+          if (phase === 'inhale' || phase === 'inhale2') {
+            gradPetal.addColorStop(0, 'rgba(56,189,248,0.35)');
+            gradPetal.addColorStop(0.5, 'rgba(56,189,248,0.15)');
+            gradPetal.addColorStop(1, 'rgba(56,189,248,0)');
+          } else if (phase === 'exhale') {
+            gradPetal.addColorStop(0, 'rgba(52,211,153,0.35)');
+            gradPetal.addColorStop(0.5, 'rgba(52,211,153,0.15)');
+            gradPetal.addColorStop(1, 'rgba(52,211,153,0)');
+          } else {
+            gradPetal.addColorStop(0, 'rgba(129,140,248,0.3)');
+            gradPetal.addColorStop(0.5, 'rgba(129,140,248,0.12)');
+            gradPetal.addColorStop(1, 'rgba(129,140,248,0)');
+          }
+          ctx.fillStyle = gradPetal;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.bezierCurveTo(petalW * 0.5, petalLen * 0.3, petalW * 0.5, petalLen * 0.7, 0, petalLen);
+          ctx.bezierCurveTo(-petalW * 0.5, petalLen * 0.7, -petalW * 0.5, petalLen * 0.3, 0, 0);
+          ctx.fill();
+          // Inner glow line
+          ctx.strokeStyle = ctx.fillStyle;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(0, petalLen * 0.8);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      // Central core
+      const coreRadius = radius * 0.15 * (0.8 + Math.sin(time * 4) * 0.2);
+      const coreGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, coreRadius);
+      if (phase === 'inhale' || phase === 'inhale2') {
+        coreGrad.addColorStop(0, '#38bdf8');
+        coreGrad.addColorStop(1, 'rgba(56,189,248,0)');
+      } else if (phase === 'exhale') {
+        coreGrad.addColorStop(0, '#34d399');
+        coreGrad.addColorStop(1, 'rgba(52,211,153,0)');
+      } else {
+        coreGrad.addColorStop(0, '#818cf8');
+        coreGrad.addColorStop(1, 'rgba(129,140,248,0)');
+      }
+      ctx.fillStyle = coreGrad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, coreRadius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Expanding ring at phase transitions
+      if (phaseProgress > 0.95 || phaseProgress < 0.05) {
+        const ringAlpha = 1 - Math.abs(phaseProgress - 0.5) * 2;
+        ctx.strokeStyle = phase === 'exhale' ? `rgba(52,211,153,${ringAlpha * 0.5})` : phase === 'inhale' ? `rgba(56,189,248,${ringAlpha * 0.5})` : `rgba(129,140,248,${ringAlpha * 0.4})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius * (0.5 + phaseProgress * 0.5), 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    function drawParticles() {
+      const cx = canvas.width / 2, cy = canvas.height / 2;
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        // Orbit motion
+        p.orbitAngle += p.orbitSpeed;
+        const targetX = cx + Math.cos(p.orbitAngle) * p.orbitRadius * p.life;
+        const targetY = cy + Math.sin(p.orbitAngle) * p.orbitRadius * p.life;
+        p.x += (targetX - p.x) * 0.02;
+        p.y += (targetY - p.y) * 0.02;
+        p.life -= p.decay;
+        if (p.life <= 0) { particles.splice(i, 1); continue; }
+        ctx.globalAlpha = p.alpha * p.life;
+        ctx.fillStyle = `hsl(${p.hue}, 80%, 65%)`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function draw(now) {
+      if (document.hidden) { lastDraw = now; requestAnimationFrame(draw); return; }
+      if (now - lastDraw < 33) { requestAnimationFrame(draw); return; }
+      lastDraw = now;
+
+      // Clear
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      if (running) {
+        drawLotus(phaseElapsed / phaseDuration, currentPhase);
+        drawParticles();
+      } else {
+        // Idle state - subtle breathing hint
+        const t = now / 1000;
+        const idleProgress = (Math.sin(t * 0.5) + 1) / 2;
+        drawLotus(idleProgress * 0.3 + 0.1, 'inhale');
+      }
+
+      requestAnimationFrame(draw);
+    }
+
+    // ── Phase Logic ────────────────────────────────────────────────────────────
+    function getProtocolData() {
+      if (protocol === 'custom') {
+        return { phases: PHASE_ORDER, durations: customDurations, labels: PROTOCOLS.custom.labels };
+      }
+      return PROTOCOLS[protocol];
+    }
+
+    function advancePhase() {
+      const data = getProtocolData();
+      phaseIndex = (phaseIndex + 1) % data.phases.length;
+      // Skip zero-duration phases
+      while (data.durations[phaseIndex] === 0) {
+        phaseIndex = (phaseIndex + 1) % data.phases.length;
+      }
+      startPhase();
+    }
+
+    function startPhase() {
+      const data = getProtocolData();
+      currentPhase = data.phases[phaseIndex];
+      phaseDuration = data.durations[phaseIndex] * 1000;
+      phaseStart = Date.now();
+      phaseElapsed = 0;
+      updatePhaseUI();
+      playPhaseSound(currentPhase, phaseDuration / 1000);
+      // Spawn particles on inhale/exhale
+      if (currentPhase === 'inhale' || currentPhase === 'exhale' || currentPhase === 'inhale2') {
+        spawnParticles(currentPhase === 'exhale' ? 30 : 20, currentPhase);
+      }
+    }
+
+    function updatePhaseUI() {
+      if (zenMode) {
+        phaseText.textContent = '';
+        phaseSub.textContent = '';
+        return;
+      }
+      const data = getProtocolData();
+      const label = data.labels[currentPhase] || currentPhase;
+      phaseText.textContent = label;
+      phaseText.className = 'phase-text ' + (PHASE_CLASSES[currentPhase] || '');
+      // Subtitle with countdown
+      const remaining = Math.ceil((phaseDuration - phaseElapsed) / 1000);
+      phaseSub.textContent = `${remaining}ث`;
+    }
+
+    function updateSessionTimer() {
+      const rem = Math.max(0, Math.ceil((sessionEnd - Date.now()) / 1000));
+      const m = Math.floor(rem / 60).toString().padStart(2, '0');
+      const s = (rem % 60).toString().padStart(2, '0');
+      sessionTimer.textContent = `${m}:${s}`;
+    }
+
+    // ── Session Control ────────────────────────────────────────────────────────
+    function startSession() {
+      running = true; paused = false;
+      sessionEnd = Date.now() + sessionDuration * 1000;
+      phaseIndex = 0;
+      startPhase();
+      btnStart.classList.add('hidden');
+      btnPause.classList.remove('hidden');
+      btnReset.disabled = false;
+      MSH.audio.beep(523, 0.1, 'sine', 0.12);
+    }
+
+    function pauseSession() {
+      paused = !paused;
+      if (paused) {
+        btnPause.textContent = '▶️ استئناف';
+        btnPause.classList.remove('main-btn--pause');
+        btnPause.classList.add('main-btn--start');
+        stopTone();
+      } else {
+        btnPause.textContent = '⏸️ إيقاف';
+        btnPause.classList.remove('main-btn--start');
+        btnPause.classList.add('main-btn--pause');
+        // Adjust phase start to account for pause
+        phaseStart = Date.now() - phaseElapsed;
+        playPhaseSound(currentPhase, (phaseDuration - phaseElapsed) / 1000);
+      }
+    }
+
+    function resetSession() {
+      running = false; paused = false;
+      stopTone();
+      particles = [];
+      phaseText.textContent = zenMode ? '' : 'اضغط ابدأ';
+      phaseText.className = 'phase-text';
+      phaseSub.textContent = zenMode ? '' : 'اختر بروتوكولاً واضغط ابدأ للبدء';
+      sessionTimer.textContent = formatTime(sessionDuration);
+      btnStart.classList.remove('hidden');
+      btnPause.classList.add('hidden');
+      btnPause.textContent = '⏸️ إيقاف';
+      btnPause.classList.remove('main-btn--start');
+      btnPause.classList.add('main-btn--pause');
+      btnReset.disabled = true;
+    }
+
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60).toString().padStart(2, '0');
+      const s = (sec % 60).toString().padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    // ── Main Loop ──────────────────────────────────────────────────────────────
+    function tick() {
+      if (!running || paused) { requestAnimationFrame(tick); return; }
+      const now = Date.now();
+      phaseElapsed = now - phaseStart;
+      if (phaseElapsed >= phaseDuration) {
+        advancePhase();
+      } else {
+        updatePhaseUI();
+      }
+      if (now >= sessionEnd) {
+        resetSession();
+        MSH.audio.chime();
+        MSH.toast('✨ انتهت الجلسة');
+      } else {
+        updateSessionTimer();
+      }
+      requestAnimationFrame(tick);
+    }
+
+    // ── Event Listeners ────────────────────────────────────────────────────────
+    protocolBtns.forEach(btn => {
+      btn.onclick = () => {
+        if (running) return;
+        protocol = btn.dataset.protocol;
+        store.set('protocol', protocol);
+        protocolBtns.forEach(b => { b.classList.remove('active'); b.setAttribute('aria-checked', 'false'); });
+        btn.classList.add('active'); btn.setAttribute('aria-checked', 'true');
+        if (protocol === 'custom') openCustomModal();
+        resetSession();
+      };
+    });
+
+    durationBtns.forEach(btn => {
+      btn.onclick = () => {
+        if (running) return;
+        sessionDuration = parseInt(btn.dataset.duration);
+        store.set('sessionDuration', sessionDuration);
+        durationBtns.forEach(b => { b.classList.remove('active'); b.setAttribute('aria-checked', 'false'); });
+        btn.classList.add('active'); btn.setAttribute('aria-checked', 'true');
+        resetSession();
+      };
+    });
+
+    btnStart.onclick = startSession;
+    btnPause.onclick = pauseSession;
+    btnReset.onclick = resetSession;
+
+    zenToggle.onchange = () => {
+      zenMode = zenToggle.checked;
+      store.set('zenMode', zenMode);
+      if (zenMode) { phaseText.textContent = ''; phaseSub.textContent = ''; stopTone(); }
+      else if (running) { updatePhaseUI(); playPhaseSound(currentPhase, (phaseDuration - phaseElapsed) / 1000); }
+    };
+
+    customCancel.onclick = () => closeCustomModal();
+    customApply.onclick = () => {
+      customDurations = [
+        parseInt(cInhale.value) || 0,
+        parseInt(cHold1.value) || 0,
+        parseInt(cExhale.value) || 0,
+        parseInt(cHold2.value) || 0,
+        parseInt(cInhale2.value) || 0,
+      ];
+      store.set('customDurations', customDurations);
+      closeCustomModal();
+      if (!running) resetSession();
+    };
+
+    function openCustomModal() { customModal.classList.add('open'); }
+    function closeCustomModal() { customModal.classList.remove('open'); }
+
+    customModal.onclick = e => { if (e.target === customModal) closeCustomModal(); };
+
+    // Keyboard shortcuts
+    document.addEventListener('keydown', e => {
+      if (e.target.tagName === 'INPUT') return;
+      if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); running ? pauseSession() : startSession(); }
+      else if (e.key === 'Escape') { resetSession(); closeCustomModal(); }
+      else if (e.key === 'r' || e.key === 'R') { resetSession(); }
+    });
+
+    // Visibility handling
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && running && !paused) pauseSession();
+    });
+
+    // Resize
+    window.addEventListener('resize', resizeCanvas);
+
+    // ── Init ───────────────────────────────────────────────────────────────────
+    resizeCanvas();
+    sessionTimer.textContent = formatTime(sessionDuration);
+    zenToggle.checked = zenMode;
+    if (zenMode) { phaseText.textContent = ''; phaseSub.textContent = ''; }
+    requestAnimationFrame(draw);
+    requestAnimationFrame(tick);
+  })();
+  </script>
+</body>
+</html>

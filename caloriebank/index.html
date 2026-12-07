@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>بنك السعرات الحراري</title>
+  <link rel="stylesheet" href="../shared.css">
+  <style>
+    .cal-app{min-height:100vh;display:flex;flex-direction:column}
+    .cal-main{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:16px;max-width:1100px;width:100%;margin:0 auto}
+    .cal-pane{display:flex;flex-direction:column;gap:12px;min-width:0}
+    .cal-pane__title{font-weight:800;font-size:1rem;display:flex;align-items:center;gap:8px}
+    .cal-pane__title small{font-weight:500;color:var(--text-muted);font-size:.8rem}
+    .cal-stage{position:relative;flex:1;min-height:360px;border-radius:var(--radius);overflow:hidden;background:var(--surface);border:1px solid var(--border);box-shadow:var(--shadow)}
+    .cal-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+    .cal-stage__center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;text-align:center;padding:12px}
+    .cal-big{font-family:"Cascadia Code",monospace;font-weight:800;font-size:clamp(1.6rem,6vw,2.8rem);line-height:1;text-shadow:0 0 24px currentColor}
+    .cal-big--bank{color:#fbbf24}
+    .cal-sub{font-size:.8rem;color:var(--text-muted);margin-top:6px}
+    .cal-protein{width:80%;max-width:220px;margin-top:14px}
+    .cal-protein__bar{height:8px;border-radius:999px;background:rgba(255,255,255,0.1);overflow:hidden}
+    .cal-protein__fill{height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,#818cf8,#38bdf8);transition:width .4s}
+    .cal-protein__lbl{font-size:.72rem;color:var(--text-muted);margin-top:4px}
+    .cal-controls{padding:14px;display:flex;flex-direction:column;gap:14px}
+    .cal-row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+    .cal-row>*{flex:1;min-width:90px}
+    .cal-presets{display:flex;gap:8px;flex-wrap:wrap}
+    .cal-actions{display:flex;gap:10px;flex-wrap:wrap}
+    .cal-actions .msh-btn{flex:1;min-width:140px}
+    .cal-log{margin-top:4px}
+    .cal-log__row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 12px;border-radius:var(--radius-sm);background:rgba(255,255,255,0.04);border:1px solid var(--border);font-size:.82rem;margin-bottom:6px}
+    .cal-log__row b{color:var(--text)}
+    .cal-log__row span{color:var(--text-muted)}
+    .cal-log__day{color:var(--accent);font-weight:700}
+    .cal-empty{text-align:center;color:var(--text-muted);font-size:.85rem;padding:12px}
+    .cal-cashin{background:rgba(251,191,36,0.08);border:1px solid rgba(251,191,36,0.25);border-radius:var(--radius);padding:14px;display:flex;flex-direction:column;gap:10px}
+    .cal-cashin__title{font-weight:700;color:var(--warn);font-size:.9rem}
+    @media (max-width:760px){
+      .cal-main{grid-template-columns:1fr}
+      .cal-stage{min-height:300px}
+    }
+  </style>
+</head>
+<body>
+  <header class="msh-topbar">
+    <a class="msh-topbar__home" href="../index.html">← الرئيسية</a>
+    <span class="msh-topbar__title">🏦 بنك السعرات الحراري</span>
+    <span class="msh-topbar__slot"></span>
+  </header>
+
+  <main class="cal-app">
+    <div class="cal-main">
+      <!-- Left: Daily Tank -->
+      <section class="cal-pane">
+        <div class="cal-pane__title">⛽ خزان السعرات اليومي <small id="calDateLbl"></small></div>
+        <div class="cal-stage" id="tankStage">
+          <canvas id="tankCanvas"></canvas>
+          <div class="cal-stage__center">
+            <div class="cal-big" id="tankBig" style="color:#38bdf8">0</div>
+            <div class="cal-sub" id="tankSub">من 2000 kcal</div>
+            <div class="cal-protein">
+              <div class="cal-protein__bar"><div class="cal-protein__fill" id="proteinFill"></div></div>
+              <div class="cal-protein__lbl" id="proteinLbl">بروتين 0 / 0 غ</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Bank Jar -->
+      <section class="cal-pane">
+        <div class="cal-pane__title">🏦 حصالة السعرات <small>الرصيد المتبقي</small></div>
+        <div class="cal-stage" id="jarStage">
+          <canvas id="jarCanvas"></canvas>
+          <div class="cal-stage__center">
+            <div class="cal-big cal-big--bank" id="bankBig">0</div>
+            <div class="cal-sub">kcal في البنك</div>
+          </div>
+        </div>
+        <div style="margin-top:8px">
+          <button class="msh-btn msh-btn--ghost" id="adjustBank" style="width:100%">تعديل رصيد البنك</button>
+        </div>
+      </section>
+    </div>
+
+    <div class="cal-controls">
+      <div class="msh-card" style="padding:14px">
+        <label class="msh-label">الهدف اليومي (kcal) والبروتين (غ)</label>
+        <div class="cal-row">
+          <div><label class="msh-label" style="font-size:.72rem">هدف السعرات</label><input class="msh-input" id="targetKcal" type="number" min="500" step="50" value="2000"></div>
+          <div><label class="msh-label" style="font-size:.72rem">هدف البروتين</label><input class="msh-input" id="targetProtein" type="number" min="0" step="5" value="120"></div>
+          <div style="flex:0 0 auto"><button class="msh-btn msh-btn--ghost" id="saveTarget">حفظ الهدف</button></div>
+        </div>
+      </div>
+
+      <div class="msh-card" style="padding:14px">
+        <label class="msh-label">مكافأة النشاط اليومي</label>
+        <div class="cal-presets" id="activityBonuses" style="margin-bottom:12px"></div>
+      </div>
+
+      <div class="msh-card" style="padding:14px">
+        <label class="msh-label">إضافة سريعة (وجبة / سعرات)</label>
+        <div class="cal-presets" id="presets" style="margin-bottom:12px"></div>
+        <div class="cal-row">
+          <div style="flex:2"><input class="msh-input" id="mealName" placeholder="اسم الوجبة (اختياري)"></div>
+          <div><input class="msh-input" id="mealKcal" type="number" min="0" step="10" placeholder="kcal"></div>
+          <div><input class="msh-input" id="mealProtein" type="number" min="0" step="1" placeholder="بروتين غ"></div>
+          <div style="flex:0 0 auto"><button class="msh-btn msh-btn--primary" id="addMeal">إضافة</button></div>
+        </div>
+      </div>
+
+      <div class="cal-actions">
+        <button class="msh-btn msh-btn--primary" id="closeDay">🔒 إقفال اليوم وتحويل المتبقي للبنك</button>
+      </div>
+
+      <div class="cal-cashin">
+        <div class="cal-cashin__title">💸 صرف الرصيد في يوم واحد</div>
+        <div class="cal-row">
+          <div><label class="msh-label" style="font-size:.72rem">التاريخ (افتراضي: اليوم)</label><input class="msh-input" id="cashinDate" type="date"></div>
+          <div><label class="msh-label" style="font-size:.72rem">المبلغ (فارغ = كل الرصيد)</label><input class="msh-input" id="cashinAmount" type="number" min="0" step="10" placeholder="الكل"></div>
+          <div style="flex:0 0 auto"><button class="msh-btn msh-btn--ghost" id="cashinBtn">صرف في يوم واحد</button></div>
+        </div>
+      </div>
+
+      <div class="msh-card cal-log">
+        <label class="msh-label">السجل الأسبوعي</label>
+        <div id="weekLog"></div>
+      </div>
+    </div>
+  </main>
+
+  <script src="../shared.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    var S = MSH.store('msh_cal_');
+
+    // ── State ────────────────────────────────────────────────────────────────
+    var DEFAULT_TARGET = 2000, DEFAULT_PROTEIN = 120;
+    var state = {
+      targetKcal: S.get('targetKcal', DEFAULT_TARGET),
+      targetProtein: S.get('targetProtein', DEFAULT_PROTEIN),
+      bank: S.get('bank', 0),
+      days: S.get('days', {})   // { 'YYYY-MM-DD': { kcal, protein, meals:[{name,kcal,protein}] } }
+    };
+
+    function todayKey() {
+      var d = new Date();
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+    function day(k) {
+      if (!state.days[k]) state.days[k] = { kcal: 0, protein: 0, meals: [] };
+      return state.days[k];
+    }
+    // Track last day key to reset daily bonus
+    var lastDayKey = todayKey();
+    function checkDayRollover() {
+      var now = todayKey();
+      if (now !== lastDayKey) {
+        lastDayKey = now;
+        todayBonus = 0;
+        document.getElementById('targetKcal').value = state.targetKcal;
+        updateTargetDisplay();
+      }
+    }
+    function save() {
+      S.set('targetKcal', state.targetKcal);
+      S.set('targetProtein', state.targetProtein);
+      S.set('bank', state.bank);
+      S.set('days', state.days);
+    }
+
+    var today = todayKey();
+    document.getElementById('calDateLbl').textContent = today;
+    document.getElementById('cashinDate').value = today;
+    document.getElementById('targetKcal').value = state.targetKcal;
+    document.getElementById('targetProtein').value = state.targetProtein;
+
+    // ── Animated display values ──────────────────────────────────────────────
+    var dispKcal = day(today).kcal, dispBank = state.bank, dispProtein = day(today).protein;
+    var wavePhase = 0;
+
+    // ── Color ramp teal → amber → red ────────────────────────────────────────
+    function lerp(a, b, t) { return a + (b - a) * t; }
+    function mix(c1, c2, t) {
+      return [Math.round(lerp(c1[0], c2[0], t)), Math.round(lerp(c1[1], c2[1], t)), Math.round(lerp(c1[2], c2[2], t))];
+    }
+    function tankColor(ratio) {
+      var teal = [45, 212, 191], amber = [251, 191, 36], red = [248, 113, 113];
+      if (ratio <= 0.85) return mix(teal, amber, Math.max(0, (ratio - 0.5) / 0.35));
+      return mix(amber, red, Math.min(1, (ratio - 0.85) / 0.15));
+    }
+    function rgb(c, a) { return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')'; }
+
+    // ── Bank orbs (stacking physics) ─────────────────────────────────────────
+    var orbs = [];          // settled/jar orbs
+    var falling = [];       // orbs in flight
+    var draining = false;
+    var ORB_R = 9;
+    var JAR_CAP = 240;      // orbs shown max (visual)
+
+    function orbValue() { return Math.max(1, Math.round(state.targetKcal / JAR_CAP)); }
+
+    function spawnFalling(count) {
+      for (var i = 0; i < count; i++) {
+        falling.push({
+          x: 0.5 + (Math.random() - 0.5) * 0.3,
+          y: -0.05 - Math.random() * 0.25,
+          vy: 0,
+          r: ORB_R,
+          hue: 38 + Math.random() * 14
+        });
+      }
+    }
+
+    // ── Canvas: Tank (left) ──────────────────────────────────────────────────
+    var tankCv = document.getElementById('tankCanvas');
+    var tankStage = document.getElementById('tankStage');
+    var tankDial = MSH.canvas(tankCv, function (ctx) {
+      var W = tankCv.width, H = tankCv.height;
+      ctx.clearRect(0, 0, W, H);
+      var d = day(today);
+      var ratio = state.targetKcal > 0 ? d.kcal / state.targetKcal : 0;
+      var col = tankColor(ratio);
+
+      // Tank geometry
+      var padX = W * 0.18, top = H * 0.10, bottom = H * 0.92;
+      var tw = W - padX * 2, th = bottom - top;
+      var fill = Math.max(0, Math.min(1.06, dispKcal / state.targetKcal));
+      var level = bottom - th * Math.min(1, fill);
+
+      // Glass body
+      ctx.save();
+      ctx.beginPath();
+      roundRect(ctx, padX, top, tw, th, 18);
+      ctx.clip();
+      // inner background
+      var bg = ctx.createLinearGradient(0, top, 0, bottom);
+      bg.addColorStop(0, 'rgba(255,255,255,0.03)');
+      bg.addColorStop(1, 'rgba(255,255,255,0.06)');
+      ctx.fillStyle = bg;
+      ctx.fillRect(padX, top, tw, th);
+
+      // Liquid with animated waves
+      wavePhase += 0.04;
+      var amp = Math.min(10, H * 0.02);
+      ctx.beginPath();
+      ctx.moveTo(padX, bottom);
+      ctx.lineTo(padX, level);
+      for (var x = 0; x <= tw; x += 6) {
+        var y = level + Math.sin((x / tw) * Math.PI * 3 + wavePhase) * amp
+                     + Math.sin((x / tw) * Math.PI * 5 - wavePhase * 1.3) * amp * 0.5;
+        ctx.lineTo(padX + x, y);
+      }
+      ctx.lineTo(padX + tw, bottom);
+      ctx.closePath();
+      var lg = ctx.createLinearGradient(0, level, 0, bottom);
+      lg.addColorStop(0, rgb(col, 0.75));
+      lg.addColorStop(1, rgb(col, 0.35));
+      ctx.fillStyle = lg;
+      ctx.shadowColor = rgb(col, 0.6);
+      ctx.shadowBlur = 30;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      // surface highlight line
+      ctx.beginPath();
+      for (var x2 = 0; x2 <= tw; x2 += 6) {
+        var y2 = level + Math.sin((x2 / tw) * Math.PI * 3 + wavePhase) * amp
+                      + Math.sin((x2 / tw) * Math.PI * 5 - wavePhase * 1.3) * amp * 0.5;
+        if (x2 === 0) ctx.moveTo(padX + x2, y2); else ctx.lineTo(padX + x2, y2);
+      }
+      ctx.strokeStyle = rgb(col, 0.9);
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+
+      // Glass rim
+      ctx.beginPath();
+      roundRect(ctx, padX, top, tw, th, 18);
+      ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // target line
+      ctx.beginPath();
+      ctx.setLineDash([6, 6]);
+      ctx.moveTo(padX, top + 4);
+      ctx.lineTo(padX + tw, top + 4);
+      ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    });
+
+    // ── Canvas: Jar (right) with orb physics ─────────────────────────────────
+    var jarCv = document.getElementById('jarCanvas');
+    var jarStage = document.getElementById('jarStage');
+    var jarDial = MSH.canvas(jarCv, function (ctx) {
+      var W = jarCv.width, H = jarCv.height;
+      ctx.clearRect(0, 0, W, H);
+
+      // Jar geometry (a rounded glass jar)
+      var jw = W * 0.5, jx = (W - jw) / 2;
+      var jtop = H * 0.14, jbot = H * 0.92, jh = jbot - jtop;
+      var neckH = jh * 0.12;
+      var bodyTop = jtop + neckH;
+      var left = jx, right = jx + jw, inner = 6;
+
+      // Glass body fill
+      ctx.save();
+      ctx.beginPath();
+      roundRect(ctx, left, bodyTop, jw, jbot - bodyTop, 22);
+      ctx.clip();
+      var bg = ctx.createLinearGradient(0, bodyTop, 0, jbot);
+      bg.addColorStop(0, 'rgba(255,255,255,0.04)');
+      bg.addColorStop(1, 'rgba(255,255,255,0.08)');
+      ctx.fillStyle = bg;
+      ctx.fillRect(left, bodyTop, jw, jbot - bodyTop);
+
+      // Physics step for falling orbs
+      var floorY = jbot - inner;
+      for (var i = falling.length - 1; i >= 0; i--) {
+        var o = falling[i];
+        o.vy += 0.0009 * H;           // gravity
+        o.y += o.vy;
+        var px = left + inner + o.x * (jw - inner * 2);
+        var py = jtop + o.y * jh;
+        // settle when reaching stack height
+        var stackTop = stackHeightY(orbs, left, right, jbot, jw);
+        if (py >= stackTop - o.r || py >= floorY - o.r) {
+          orbs.push({ x: o.x, y: 0, r: o.r, hue: o.hue });
+          falling.splice(i, 1);
+          positionOrb(orbs[orbs.length - 1], orbs, left, right, jbot, jw, jh, jtop);
+          if (MSH.audio) MSH.audio.beep(520 + Math.random() * 200, 0.05, 'sine', 0.05);
+        } else {
+          drawOrb(ctx, px, py, o.r, o.hue, 1);
+        }
+      }
+
+      // Drain animation: remove orbs from top
+      if (draining && orbs.length) {
+        var perFrame = Math.max(1, Math.ceil(orbs.length / 40));
+        for (var d = 0; d < perFrame && orbs.length; d++) {
+          var top = orbs[orbs.length - 1];
+          var tpx = left + inner + top.x * (jw - inner * 2);
+          drawOrb(ctx, tpx, bodyTop + 10, top.r, top.hue, 0.6);
+          orbs.pop();
+        }
+        if (!orbs.length) draining = false;
+      }
+
+      // Draw settled orbs
+      for (var j = 0; j < orbs.length; j++) {
+        var ob = orbs[j];
+        var ox = left + inner + ob.x * (jw - inner * 2);
+        drawOrb(ctx, ox, ob.y, ob.r, ob.hue, 1);
+      }
+      ctx.restore();
+
+      // Jar outline + neck + lid
+      ctx.beginPath();
+      roundRect(ctx, left, bodyTop, jw, jbot - bodyTop, 22);
+      ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      // neck
+      ctx.strokeRect(jx + jw * 0.28, jtop, jw * 0.44, neckH);
+      // lid
+      ctx.fillStyle = 'rgba(251,191,36,0.5)';
+      roundRect(ctx, jx + jw * 0.24, jtop - 8, jw * 0.52, 10, 4);
+      ctx.fill();
+    });
+
+    function drawOrb(ctx, x, y, r, hue, alpha) {
+      var g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
+      g.addColorStop(0, 'hsla(' + hue + ',95%,75%,' + alpha + ')');
+      g.addColorStop(1, 'hsla(' + hue + ',90%,50%,' + alpha + ')');
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fillStyle = g;
+      ctx.shadowColor = 'hsla(' + hue + ',90%,60%,' + alpha + ')';
+      ctx.shadowBlur = 10;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+
+    // Compute resting y for a new orb given x (simple column stacking)
+    function stackHeightY(orbsArr, left, right, jbot, jw) {
+      if (!orbsArr.length) return jbot;
+      var minY = jbot;
+      for (var i = 0; i < orbsArr.length; i++) if (orbsArr[i].y < minY) minY = orbsArr[i].y;
+      return minY;
+    }
+    function positionOrb(orb, orbsArr, left, right, jbot, jw, jh, jtop) {
+      // drop onto the current highest neighbors
+      var px = left + 6 + orb.x * (jw - 12);
+      var restY = jbot - 6 - orb.r;
+      for (var i = 0; i < orbsArr.length - 1; i++) {
+        var other = orbsArr[i];
+        var ox = left + 6 + other.x * (jw - 12);
+        var dx = Math.abs(px - ox);
+        if (dx < orb.r * 2) {
+          var candidate = other.y - Math.sqrt(Math.max(0, (orb.r * 2) * (orb.r * 2) - dx * dx));
+          if (candidate < restY) restY = candidate;
+        }
+      }
+      orb.y = Math.max(jtop + orb.r + 4, restY);
+    }
+
+    function roundRect(ctx, x, y, w, h, r) {
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    // ── Sync bank orbs to state ──────────────────────────────────────────────
+    function syncOrbs(animate) {
+      var per = orbValue();
+      var want = Math.min(JAR_CAP, Math.round(state.bank / per));
+      if (animate && want > orbs.length) {
+        spawnFalling(Math.min(want - orbs.length, 40));
+      } else if (!animate) {
+        orbs = []; falling = [];
+        for (var i = 0; i < want; i++) {
+          var o = { x: 0.12 + Math.random() * 0.76, y: 0, r: ORB_R, hue: 38 + Math.random() * 14 };
+          orbs.push(o);
+        }
+        // settle initial stack
+        var W = jarCv.width, H = jarCv.height;
+        var jw = W * 0.5, jx = (W - jw) / 2, jtop = H * 0.14, jbot = H * 0.92, jh = jbot - jtop;
+        for (var k = 0; k < orbs.length; k++) positionOrb(orbs[k], orbs, jx, jx + jw, jbot, jw, jh, jtop);
+      }
+    }
+
+    // ── UI refresh ───────────────────────────────────────────────────────────
+    var elTankBig = document.getElementById('tankBig');
+    var elTankSub = document.getElementById('tankSub');
+    var elBankBig = document.getElementById('bankBig');
+    var elProteinFill = document.getElementById('proteinFill');
+    var elProteinLbl = document.getElementById('proteinLbl');
+
+    function refreshText() {
+      var d = day(today);
+      var effectiveTarget = state.targetKcal + todayBonus;
+      elTankBig.textContent = Math.round(dispKcal);
+      elTankSub.textContent = 'من ' + effectiveTarget + ' kcal' + (d.kcal > effectiveTarget ? ' ⚠️' : '');
+      elBankBig.textContent = Math.round(dispBank);
+      var pr = state.targetProtein > 0 ? Math.min(1, d.protein / state.targetProtein) : 0;
+      elProteinFill.style.width = (pr * 100) + '%';
+      elProteinLbl.textContent = 'بروتين ' + Math.round(d.protein) + ' / ' + state.targetProtein + ' غ';
+      elTankBig.style.color = rgb(tankColor(effectiveTarget > 0 ? d.kcal / effectiveTarget : 0), 1);
+    }
+
+    // animation ticker for displayed numbers
+    setInterval(function () {
+      checkDayRollover();
+      var d = day(today);
+      dispKcal += (d.kcal - dispKcal) * 0.18;
+      dispBank += (state.bank - dispBank) * 0.18;
+      dispProtein += (d.protein - dispProtein) * 0.18;
+      if (Math.abs(d.kcal - dispKcal) < 0.5) dispKcal = d.kcal;
+      if (Math.abs(state.bank - dispBank) < 0.5) dispBank = state.bank;
+      refreshText();
+    }, 50);
+
+    // ── Weekly log ───────────────────────────────────────────────────────────
+    function renderLog() {
+      var wrap = document.getElementById('weekLog');
+      wrap.innerHTML = '';
+      var keys = Object.keys(state.days).filter(function (k) { return state.days[k].kcal > 0 || state.days[k].meals.length; }).sort().reverse().slice(0, 7);
+      if (!keys.length) { wrap.innerHTML = '<div class="cal-empty">لا يوجد سجل بعد — أضف وجبة للبدء</div>'; return; }
+      keys.forEach(function (k) {
+        var d = state.days[k];
+        var row = document.createElement('div');
+        row.className = 'cal-log__row';
+        var over = d.kcal > state.targetKcal;
+        row.innerHTML = '<span class="cal-log__day">' + k + '</span>' +
+          '<b style="color:' + (over ? 'var(--danger)' : 'var(--text)') + '">' + Math.round(d.kcal) + ' kcal</b>' +
+          '<span>بروتين ' + Math.round(d.protein) + 'غ · ' + d.meals.length + ' وجبة</span>';
+        wrap.appendChild(row);
+      });
+    }
+
+    // ── Actions ──────────────────────────────────────────────────────────────
+    function addMeal(name, kcal, protein) {
+      kcal = Math.max(0, Math.round(kcal || 0));
+      protein = Math.max(0, Math.round(protein || 0));
+      if (!kcal && !protein) { MSH.toast('أدخل سعرات أو بروتين'); return; }
+      var d = day(today);
+      d.kcal += kcal; d.protein += protein;
+      d.meals.push({ name: name || 'وجبة', kcal: kcal, protein: protein });
+      save(); renderLog();
+      MSH.audio.beep(660, 0.08, 'sine', 0.1);
+      MSH.toast('➕ أُضيفت ' + kcal + ' kcal');
+    }
+
+    document.getElementById('addMeal').addEventListener('click', function () {
+      addMeal(document.getElementById('mealName').value.trim(), document.getElementById('mealKcal').value, document.getElementById('mealProtein').value);
+      document.getElementById('mealName').value = '';
+      document.getElementById('mealKcal').value = '';
+      document.getElementById('mealProtein').value = '';
+    });
+
+    // Presets
+    var PRESETS = [
+      { n: '🍳 فطور', k: 350, p: 18 },
+      { n: '🍗 غداء', k: 600, p: 40 },
+      { n: '🥗 سلطة', k: 220, p: 8 },
+      { n: '🍌 سناك', k: 150, p: 3 },
+      { n: '🥤 مشروب', k: 90, p: 1 },
+      { n: '🍫 حلوى', k: 280, p: 4 }
+    ];
+    var presetsEl = document.getElementById('presets');
+    PRESETS.forEach(function (p) {
+      var b = document.createElement('button');
+      b.className = 'msh-pill';
+      b.textContent = p.n + ' · ' + p.k;
+      b.addEventListener('click', function () { addMeal(p.n, p.k, p.p); });
+      presetsEl.appendChild(b);
+    });
+
+    // Activity Bonuses (add to today's ceiling only, not base target)
+    var ACTIVITY_BONUSES = [
+      { label: '+150 مشي 8k+', bonus: 150 },
+      { label: '+250 جيم', bonus: 250 },
+      { label: '+300 مشي + جيم', bonus: 300 },
+      { label: '+ مخصص', bonus: 'custom' }
+    ];
+    var bonusEl = document.getElementById('activityBonuses');
+    var todayBonus = 0;
+    ACTIVITY_BONUSES.forEach(function (b) {
+      var btn = document.createElement('button');
+      btn.className = 'msh-pill';
+      btn.textContent = b.label;
+      if (b.bonus === 'custom') {
+        btn.addEventListener('click', function () {
+          var val = prompt('أدخل السعرات الإضافية:');
+          if (val !== null) {
+            var n = parseInt(val, 10);
+            if (!isNaN(n) && n > 0) {
+              todayBonus += n;
+              MSH.toast('✅ تمت إضافة ' + n + ' kcal للهدف اليومي');
+              updateTargetDisplay();
+            }
+          }
+        });
+      } else {
+        btn.addEventListener('click', function () {
+          todayBonus += b.bonus;
+          MSH.toast('✅ تمت إضافة ' + b.bonus + ' kcal للهدف اليومي');
+          updateTargetDisplay();
+        });
+      }
+      bonusEl.appendChild(btn);
+    });
+
+    function updateTargetDisplay() {
+      var effective = state.targetKcal + todayBonus;
+      document.getElementById('tankSub').textContent = 'من ' + effective + ' kcal (الأساس: ' + state.targetKcal + ' + نشاط: ' + todayBonus + ')';
+      document.getElementById('targetKcal').value = state.targetKcal; // keep base unchanged
+    }
+
+    // Target save
+    document.getElementById('saveTarget').addEventListener('click', function () {
+      var k = parseInt(document.getElementById('targetKcal').value, 10);
+      var p = parseInt(document.getElementById('targetProtein').value, 10);
+      if (k > 0) state.targetKcal = k;
+      if (p >= 0) state.targetProtein = p;
+      save(); refreshText(); renderLog();
+      MSH.audio.beep(740, 0.08, 'sine', 0.1);
+      MSH.toast('✅ حُفظ الهدف');
+    });
+
+    // Close day → bank the remainder
+    document.getElementById('closeDay').addEventListener('click', function () {
+      var d = day(today);
+      var remaining = Math.max(0, state.targetKcal - Math.round(d.kcal));
+      if (remaining <= 0) { MSH.toast('لا يوجد متبقٍ لتحويله (تجاوزت الهدف)'); MSH.audio.buzzer(); return; }
+      state.bank += remaining;
+      // reset today's intake against target, keep protein log
+      d.kcal = state.targetKcal;   // mark day as fully "spent"
+      save();
+      syncOrbs(true);
+      MSH.audio.chime();
+      MSH.toast('🔒 أُقفل اليوم — تحويل ' + remaining + ' kcal للبنك');
+      renderLog();
+    });
+
+    // Adjust Bank Balance
+    document.getElementById('adjustBank').addEventListener('click', function () {
+      var val = prompt('أدخل الرصيد الجديد للبنك (kcal):', state.bank);
+      if (val !== null) {
+        var n = parseInt(val, 10);
+        if (!isNaN(n) && n >= 0) {
+          state.bank = n;
+          save();
+          syncOrbs(false);
+          MSH.toast('✅ تم تحديث رصيد البنك إلى ' + n + ' kcal');
+          MSH.audio.beep(660, 0.08, 'sine', 0.1);
+        }
+      }
+    });
+
+    // Cash-in single day
+    document.getElementById('cashinBtn').addEventListener('click', function () {
+      if (state.bank <= 0) { MSH.toast('البنك فارغ'); MSH.audio.buzzer(); return; }
+      var amtRaw = document.getElementById('cashinAmount').value;
+      var amt = amtRaw === '' ? state.bank : Math.max(0, Math.round(parseFloat(amtRaw)));
+      if (amt <= 0) { MSH.toast('أدخل مبلغاً صحيحاً'); return; }
+      amt = Math.min(amt, state.bank);
+      var dateK = document.getElementById('cashinDate').value || today;
+
+      state.bank -= amt;
+      var target = day(dateK);
+      target.kcal += amt;
+      target.meals.push({ name: '💸 صرف من البنك', kcal: amt, protein: 0 });
+      save();
+
+      // celebratory drain
+      draining = true;
+      syncOrbs(false);
+      // re-fill visual to new bank level after drain
+      setTimeout(function () { syncOrbs(false); }, 900);
+
+      MSH.audio.chime();
+      MSH.toast('💸 صُرف ' + amt + ' kcal في ' + dateK);
+      document.getElementById('cashinAmount').value = '';
+      if (dateK === today) renderLog();
+    });
+
+    // ── Init ─────────────────────────────────────────────────────────────────
+    // defer until first paint so canvas has correct size
+    requestAnimationFrame(() => { syncOrbs(false); refreshText(); renderLog(); });
+  })();
+  </script>
+</body>
+</html>

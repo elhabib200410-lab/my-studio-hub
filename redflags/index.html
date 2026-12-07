@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>مؤشرات الخطر السريرية | MyStudioHub</title>
+    <link rel="stylesheet" href="../shared.css">
+</head>
+<body>
+    <header><h1>مؤشرات الخطر السريرية</h1></header>
+    <canvas id="msh_redflags_canvas"></canvas>
+    <div id="msh_redflags_controls">
+        <button onclick="MSH.copy('mermaid')">نسخ Mermaid لـ Obsidian</button>
+        <button onclick="MSH.drill()">Rapid Recall Drill</button>
+    </div>
+    <script src="../shared.js"></script>
+    <script>
+        const nodes = ['ألم الصدر', 'ضيق التنفس الحاد', 'العين الحمراء', 'البطن الحاد', 'صداع شديد', 'إغماء'];
+        const canvas = document.getElementById('msh_redflags_canvas');
+        MSH.canvas(canvas, (ctx) => {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = '#0d1320';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.font = '14px Cairo, Tahoma, sans-serif';
+            ctx.fillStyle = '#f1f5f9';
+            ctx.textAlign = 'center';
+            nodes.forEach((n, i) => {
+                const y = 50 + i * 40;
+                ctx.fillText(n, canvas.width / 2, y);
+            });
+        });
+    </script>
+</body>
+</html>

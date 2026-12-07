@@ -1,0 +1,1070 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>مختبر المقامات التفاعلي (Maqamat Interactive Lab)</title>
+<link rel="stylesheet" href="../shared.css">
+</head>
+<body>
+<header class="msh-topbar">
+  <a href="../index.html" class="msh-back">← الرئيسية</a>
+  <h1>مختبر المقامات التفاعلي</h1>
+</header>
+<main>
+  <div id="app-maqamat"></div>
+</main>
+<script src="../shared.js"></script>
+<script>
+const mshMaqamTpl = document.createElement('template');
+mshMaqamTpl.id = 'tpl-maqamat';
+mshMaqamTpl.innerHTML = `
+<style>
+  :root {
+    --mq-bg: #0b0d10;
+    --mq-surface: #13161c;
+    --mq-border: #242a34;
+    --mq-amber: #f59e0b;
+    --mq-amber-glow: rgba(245, 158, 11, 0.35);
+    --mq-cyan: #06b6d4;
+    --mq-purple: #8b5cf6;
+    --mq-text: #f8fafc;
+    --mq-muted: #94a3b8;
+    --mq-microtone: #d97706;
+  }
+  .mq-shell {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 16px 16px 48px;
+    direction: rtl;
+  }
+  .mq-hero {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .mq-hero h1 {
+    font-size: 1.5rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    background: linear-gradient(135deg, #fff 0%, var(--mq-amber) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .mq-hero p {
+    font-size: 0.85rem;
+    color: var(--mq-muted);
+  }
+  .mq-controls-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 18px;
+    background: var(--mq-surface);
+    border: 1px solid var(--mq-border);
+    border-radius: 14px;
+    margin-bottom: 16px;
+  }
+  .mq-select-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+  }
+  .mq-field label {
+    display: block;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--mq-muted);
+    margin-bottom: 4px;
+    font-weight: 600;
+  }
+  .mq-field select {
+    background: #0f1218;
+    color: var(--mq-text);
+    border: 1px solid var(--mq-border);
+    border-radius: 8px;
+    padding: 7px 12px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    outline: none;
+    cursor: pointer;
+  }
+  .mq-field select:focus {
+    border-color: var(--mq-amber);
+  }
+  .mq-btn {
+    border: 1px solid var(--mq-border);
+    background: #1a1f29;
+    color: var(--mq-text);
+    padding: 8px 14px;
+    border-radius: 9px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .mq-btn:hover {
+    border-color: var(--mq-amber);
+    background: #222936;
+    box-shadow: 0 0 12px var(--mq-amber-glow);
+  }
+  .mq-btn.primary {
+    background: linear-gradient(135deg, #d97706, #f59e0b);
+    border-color: #f59e0b;
+    color: #0b0d10;
+  }
+  .mq-btn.primary:hover {
+    box-shadow: 0 0 18px var(--mq-amber-glow);
+  }
+  .mq-btn.active {
+    background: linear-gradient(135deg, #7c3aed, #8b5cf6);
+    border-color: #8b5cf6;
+    color: #fff;
+    box-shadow: 0 0 14px rgba(139, 92, 246, 0.4);
+  }
+
+  .mq-canvas-panel {
+    position: relative;
+    background: var(--mq-surface);
+    border: 1px solid var(--mq-border);
+    border-radius: 16px;
+    padding: 12px;
+    margin-bottom: 18px;
+    overflow: hidden;
+    min-height: 160px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .mq-canvas-panel canvas {
+    width: 100%;
+    height: 170px;
+    display: block;
+    border-radius: 10px;
+    background: #090b0f;
+  }
+  .mq-wave-label {
+    position: absolute;
+    top: 14px;
+    right: 18px;
+    font-size: 0.72rem;
+    font-family: monospace;
+    color: var(--mq-amber);
+    background: rgba(9, 11, 15, 0.75);
+    padding: 4px 8px;
+    border-radius: 6px;
+    pointer-events: none;
+  }
+
+  .mq-info-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+  .mq-card {
+    background: var(--mq-surface);
+    border: 1px solid var(--mq-border);
+    border-radius: 14px;
+    padding: 16px;
+  }
+  .mq-card h3 {
+    font-size: 0.92rem;
+    font-weight: 800;
+    margin-bottom: 10px;
+    color: var(--mq-amber);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .mq-card p, .mq-card li {
+    font-size: 0.82rem;
+    line-height: 1.7;
+    color: #cbd5e1;
+  }
+  .mq-jins-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .mq-pill {
+    background: #1e2532;
+    border: 1px solid var(--mq-border);
+    color: #e2e8f0;
+    font-size: 0.74rem;
+    padding: 4px 9px;
+    border-radius: 999px;
+  }
+
+  /* Keyboard */
+  .mq-keyboard-wrapper {
+    background: var(--mq-surface);
+    border: 1px solid var(--mq-border);
+    border-radius: 16px;
+    padding: 16px 12px 22px;
+    margin-bottom: 20px;
+    overflow-x: auto;
+  }
+  .mq-keyboard {
+    position: relative;
+    height: 190px;
+    min-width: 780px;
+    user-select: none;
+    touch-action: none;
+  }
+  .mq-key-white {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: calc(100% / 15);
+    background: linear-gradient(180deg, #f8fafc 0%, #e2e8f0 100%);
+    border: 1px solid #cbd5e1;
+    border-radius: 0 0 7px 7px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    padding-bottom: 9px;
+    cursor: pointer;
+    z-index: 1;
+    transition: background 0.1s, box-shadow 0.15s, transform 0.06s;
+    box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+    color: #1e293b;
+  }
+  .mq-key-white.in-scale {
+    background: linear-gradient(180deg, #fffbeb 0%, #fde68a 100%);
+    border-color: #f59e0b;
+  }
+  .mq-key-white.in-scale.root {
+    background: linear-gradient(180deg, #fef3c7 0%, #f59e0b 100%);
+    border: 2px solid #d97706;
+    box-shadow: 0 0 12px var(--mq-amber-glow);
+  }
+  .mq-key-white.pressed,
+  .mq-key-black.pressed,
+  .mq-key-micro.pressed {
+    transform: translateY(3px) scale(0.98);
+    box-shadow: 0 0 18px var(--mq-amber) !important;
+    background: var(--mq-amber) !important;
+    color: #000 !important;
+  }
+  .mq-key-white .note-name {
+    font-size: 0.72rem;
+    font-weight: 800;
+  }
+  .mq-key-white .freq-hz {
+    font-size: 0.6rem;
+    font-family: monospace;
+    opacity: 0.7;
+    margin-top: 2px;
+  }
+  .mq-key-black {
+    position: absolute;
+    top: 0;
+    height: 118px;
+    width: calc(100% / 15 * 0.64);
+    background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+    border: 1px solid #0f172a;
+    border-radius: 0 0 5px 5px;
+    z-index: 3;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    padding-bottom: 7px;
+    color: #e2e8f0;
+    box-shadow: 0 4px 6px rgba(0,0,0,0.55);
+    transition: background 0.1s, box-shadow 0.15s, transform 0.06s;
+  }
+  .mq-key-black .note-name {
+    font-size: 0.64rem;
+    font-weight: 700;
+    color: #cbd5e1;
+  }
+  .mq-key-micro {
+    position: absolute;
+    top: 26px;
+    height: 104px;
+    width: calc(100% / 15 * 0.58);
+    background: linear-gradient(180deg, #78350f 0%, #451a03 100%);
+    border: 1px solid #b45309;
+    border-radius: 0 0 6px 6px;
+    z-index: 2;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    padding-bottom: 7px;
+    color: #fef3c7;
+    box-shadow: 0 0 10px rgba(217, 119, 6, 0.25);
+    transition: background 0.1s, box-shadow 0.15s, transform 0.06s;
+  }
+  .mq-key-micro.in-scale {
+    background: linear-gradient(180deg, #b45309 0%, #78350f 100%);
+    border-color: #f59e0b;
+    box-shadow: 0 0 16px rgba(245, 158, 11, 0.75);
+    animation: mshMicroPulse 2.2s infinite ease-in-out;
+  }
+  @keyframes mshMicroPulse {
+    0%, 100% { box-shadow: 0 0 8px rgba(245, 158, 11, 0.45); }
+    50% { box-shadow: 0 0 20px rgba(245, 158, 11, 0.85); }
+  }
+  .mq-key-micro .micro-symbol {
+    font-size: 0.85rem;
+    color: #fbbf24;
+    font-weight: 800;
+  }
+  .mq-key-micro .note-name {
+    font-size: 0.62rem;
+    font-weight: 700;
+  }
+
+  /* Ear Training Panel */
+  .mq-trainer-panel {
+    background: linear-gradient(135deg, #13161c 0%, #1b1230 100%);
+    border: 1px solid #3b2f63;
+    border-radius: 16px;
+    padding: 18px;
+    margin-bottom: 20px;
+  }
+  .mq-trainer-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .mq-trainer-head h2 {
+    font-size: 1.1rem;
+    font-weight: 800;
+    color: #c4b5fd;
+  }
+  .mq-stats {
+    display: flex;
+    gap: 14px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: #e2e8f0;
+  }
+  .mq-quiz-options {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 10px;
+    margin-top: 14px;
+  }
+  .mq-quiz-btn {
+    background: #1e1b2e;
+    border: 1px solid #4c1d95;
+    color: #ddd6fe;
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .mq-quiz-btn:hover:not(:disabled) {
+    border-color: #8b5cf6;
+    background: #2e1065;
+  }
+  .mq-quiz-btn.correct {
+    background: #064e3b;
+    border-color: #10b981;
+    color: #a7f3d0;
+  }
+  .mq-quiz-btn.wrong {
+    background: #450a0a;
+    border-color: #ef4444;
+    color: #fecaca;
+  }
+  .mq-quiz-feedback {
+    margin-top: 12px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    min-height: 22px;
+    text-align: center;
+  }
+</style>
+
+<div class="mq-shell">
+  <div class="mq-hero">
+    <div>
+      <h1>مختبر المقامات التفاعلي (Maqamat Interactive Lab)</h1>
+      <p>استكشف المقامات العربية الثمانية بدقة الميكروتونال (أرباع التون) مع الذبذبات الحية وتدريب الأذن.</p>
+    </div>
+  </div>
+
+  <div class="mq-controls-bar">
+    <div class="mq-select-group">
+      <div class="mq-field">
+        <label>المقام (Maqam)</label>
+        <select id="msh-maqam-select"></select>
+      </div>
+      <div class="mq-field">
+        <label>الآلة (Instrument)</label>
+        <select id="msh-maqam-inst">
+          <option value="oud">عود دافئ</option>
+          <option value="qanun">قانون</option>
+          <option value="piano">بيانو هادئ</option>
+        </select>
+      </div>
+    </div>
+    <div class="mq-select-group">
+      <button id="msh-maqam-play-scale" class="mq-btn primary">▶ عزف السلم</button>
+      <button id="msh-maqam-play-taqsim" class="mq-btn">✦ تقسيمة قصيرة</button>
+      <button id="msh-maqam-stop" class="mq-btn" style="display:none;">■ إيقاف</button>
+    </div>
+  </div>
+
+  <div class="mq-canvas-panel">
+    <canvas id="msh-maqam-scope"></canvas>
+    <div class="mq-wave-label" id="msh-maqam-freq-readout">261.63 Hz (C4)</div>
+  </div>
+
+  <div class="mq-info-grid">
+    <div class="mq-card">
+      <h3>الأجناس المكونة (Ajnas)</h3>
+      <div id="msh-maqam-ajnas-list"></div>
+      <div class="mq-jins-pills" id="msh-maqam-jins-pills"></div>
+    </div>
+    <div class="mq-card">
+      <h3>الطابع النفسي والموسيقي</h3>
+      <p id="msh-maqam-emotion-text"></p>
+    </div>
+  </div>
+
+  <div class="mq-keyboard-wrapper">
+    <div id="msh-maqam-keyboard" class="mq-keyboard"></div>
+  </div>
+
+  <div class="mq-trainer-panel">
+    <div class="mq-trainer-head">
+      <h2>تدريب الأذن الموسيقية 🎯</h2>
+      <div class="mq-stats">
+        <span>النتيجة: <span id="msh-maqam-score">0</span></span>
+        <span>السلسلة: <span id="msh-maqam-streak">0</span> 🔥</span>
+      </div>
+    </div>
+    <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+      <button id="msh-maqam-trainer-start" class="mq-btn active">🎲 جملة عشوائية جديدة</button>
+      <button id="msh-maqam-trainer-replay" class="mq-btn" disabled>🔁 إعادة السماع</button>
+    </div>
+    <div class="mq-quiz-options" id="msh-maqam-quiz-options" style="opacity: 0.4; pointer-events: none;"></div>
+    <div class="mq-quiz-feedback" id="msh-maqam-quiz-feedback"></div>
+  </div>
+</div>
+`;
+document.getElementById('app-maqamat').appendChild(mshMaqamTpl.content.cloneNode(true));
+</script>
+<script>
+const MSH_MAQAM_DATA = {
+  rast: {
+    id: 'rast',
+    nameAr: 'راست',
+    nameEn: 'Rast',
+    tonicName: 'C4',
+    tonicHz: 261.63,
+    semitones: [0, 2, 3.5, 5, 7, 9, 10.5, 12],
+    ajnas: ['جنس راست (C - D - E𝄳 - F)', 'جنس راست علوي أو نهاوند (G - A - B𝄳 - C)'],
+    emotion: 'الاستقرار، الكبرياء، الرجولة والوقار. يُعد أم المقامات العربية وأكثرها شيوعاً في التراث العربي والموشحات.'
+  },
+  bayati: {
+    id: 'bayati',
+    nameAr: 'بياتي',
+    nameEn: 'Bayati',
+    tonicName: 'D4',
+    tonicHz: 293.66,
+    semitones: [0, 1.5, 3, 5, 7, 8, 10, 12],
+    ajnas: ['جنس بياتي (D - E𝄳 - F - G)', 'جنس نهاوند أو راست على النوى (A - B - C - D)'],
+    emotion: 'الدفء، الحنين، البساطة والهدوء الصوفي. من أكثر المقامات ارتباطاً بالطابع الشعبي الشرقي والموال.'
+  },
+  hijaz: {
+    id: 'hijaz',
+    nameAr: 'حجاز',
+    nameEn: 'Hijaz',
+    tonicName: 'D4',
+    tonicHz: 293.66,
+    semitones: [0, 1, 4, 5, 7, 8, 10, 12],
+    ajnas: ['جنس حجاز (D - E♭ - F# - G)', 'جنس حجاز أو كرد على الخامسة (A - B♭ - C# - D)'],
+    emotion: 'الحنين الشديد، اللهفة، الصحراء والروحانيات. مشبع بالطابع الشرقي الأصيل الذي يثير الشجن والعزيمة.'
+  },
+  nahawand: {
+    id: 'nahawand',
+    nameAr: 'نهاوند',
+    nameEn: 'Nahawand',
+    tonicName: 'C4',
+    tonicHz: 261.63,
+    semitones: [0, 2, 3, 5, 7, 8, 11, 12],
+    ajnas: ['جنس نهاوند (C - D - E♭ - F)', 'جنس حجاز أو كرد (G - A♭ - B - C)'],
+    emotion: 'الحزن النبيل، التأمل، العزلة الراقية. يشبه في طابعه المينور الغربي ويُستخدم في الأغاني العاطفية الكلاسيكية.'
+  },
+  kurd: {
+    id: 'kurd',
+    nameAr: 'كورد',
+    nameEn: 'Kurd',
+    tonicName: 'D4',
+    tonicHz: 293.66,
+    semitones: [0, 1, 3, 5, 7, 8, 10, 12],
+    ajnas: ['جنس كرد (D - E♭ - F - G)', 'جنس كرد على الخامسة (A - B♭ - C - D)'],
+    emotion: 'الرهبة، التركيز، الجدية والتواضع. طابع صوفي عميق وهادئ يبعث على التأمل وخشوع الروح.'
+  },
+  saba: {
+    id: 'saba',
+    nameAr: 'صبا',
+    nameEn: 'Saba',
+    tonicName: 'D4',
+    tonicHz: 293.66,
+    semitones: [0, 1.5, 3, 4, 7, 8, 10, 11],
+    ajnas: ['جنس صبا (D - E𝄳 - F - G♭)', 'جنس حجاز على الجواب (G♭ - A - B♭ - C)'],
+    emotion: 'الأسى العميق، الوجدانيات الفياضة، الفقد والاشتياق. من أقوى المقامات تعبيراً عن الحزن والألم الروحي.'
+  },
+  sikah: {
+    id: 'sikah',
+    nameAr: 'سيكاه',
+    nameEn: 'Sikah',
+    tonicName: 'E𝄳4',
+    tonicHz: 319.86,
+    semitones: [0, 1.5, 3.5, 5.5, 7, 8.5, 10.5, 12],
+    ajnas: ['جنس سيكاه (E𝄳 - F - G - A)', 'جنس راست أو صبا على الرابعة (A - B - C - D)'],
+    emotion: 'البهجة الرقيقة، الحيوية، الدلال والأناقة. مقام راقٍ يعتمد على منتصف التون (E𝄳) في بدايات الموشحات والقدود.'
+  },
+  ajam: {
+    id: 'ajam',
+    nameAr: 'عجم',
+    nameEn: 'Ajam',
+    tonicName: 'C4',
+    tonicHz: 261.63,
+    semitones: [0, 2, 4, 5, 7, 9, 11, 12],
+    ajnas: ['جنس عجم (C - D - E - F)', 'جنس عجم على الخامسة (G - A - B - C)'],
+    emotion: 'الفرح، الطمأنينة، العنفوان والفخر. يقابل الماجور (Major) في الموسيقى الغربية، مشرق ومليء بالحياة.'
+  }
+};
+
+function mshMaqamGetNoteLabel(midiOffsetFloat) {
+  const names = [
+    'C', 'C𝄳', 'C#', 'D𝄭', 'D', 'D𝄳', 'D#', 'E𝄭', 'E', 'E𝄳', 'F', 'F𝄳',
+    'F#', 'G𝄭', 'G', 'G𝄳', 'G#', 'A𝄭', 'A', 'A𝄳', 'A#', 'B𝄭', 'B', 'B𝄳'
+  ];
+  const idx = Math.round(midiOffsetFloat * 2);
+  const name = names[idx % 24] || 'C';
+  const oct = 4 + Math.floor(idx / 24);
+  return `${name}${oct}`;
+}
+
+function mshMaqamFreqFromBase(baseHz, semitones) {
+  return baseHz * Math.pow(2, semitones / 12);
+}
+
+(function initMaqamatLab() {
+  // Safe offline state store with fallback
+  const STORAGE_KEY = 'msh_maqam_state_v2';
+  let appState = { selectedMaqam: 'rast', instrument: 'oud', score: 0, streak: 0 };
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) appState = Object.assign(appState, JSON.parse(raw));
+    } catch (_) {}
+  }
+
+  function saveState(patch) {
+    appState = Object.assign(appState, patch);
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+    } catch (_) {}
+  }
+
+  loadState();
+
+  const $ = (id) => document.getElementById(id);
+  const elSelect = $('msh-maqam-select');
+  const elInst = $('msh-maqam-inst');
+  const elBtnScale = $('msh-maqam-play-scale');
+  const elBtnTaqsim = $('msh-maqam-play-taqsim');
+  const elBtnStop = $('msh-maqam-stop');
+  const elFreqReadout = $('msh-maqam-freq-readout');
+  const elAjnasList = $('msh-maqam-ajnas-list');
+  const elJinsPills = $('msh-maqam-jins-pills');
+  const elEmotionText = $('msh-maqam-emotion-text');
+  const elKeyboard = $('msh-maqam-keyboard');
+  const elScore = $('msh-maqam-score');
+  const elStreak = $('msh-maqam-streak');
+  const scopeCanvas = $('msh-maqam-scope');
+  const scopeCtx = scopeCanvas.getContext('2d');
+
+  // Populate Maqam Select
+  Object.values(MSH_MAQAM_DATA).forEach(m => {
+    const opt = document.createElement('option');
+    opt.value = m.id;
+    opt.textContent = `${m.nameAr} (${m.nameEn}) - ${m.tonicName}`;
+    elSelect.appendChild(opt);
+  });
+
+  elSelect.value = MSH_MAQAM_DATA[appState.selectedMaqam] ? appState.selectedMaqam : 'rast';
+  elInst.value = appState.instrument || 'oud';
+  elScore.textContent = appState.score || 0;
+  elStreak.textContent = appState.streak || 0;
+
+  // ==========================================================================
+  // STANDALONE WEB AUDIO ENGINE (Guaranteed to work on file://)
+  // ==========================================================================
+  let audioCtx = null;
+  function getAudioCtx() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      audioCtx = new AC();
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+    return audioCtx;
+  }
+
+  function playNote(freqHz, instrumentType, duration = 1.2, when = 0) {
+    const ctx = getAudioCtx();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const startTime = when > now ? when : now;
+    const endTime = startTime + duration;
+
+    const masterGain = ctx.createGain();
+    masterGain.gain.setValueAtTime(0.0001, startTime);
+    masterGain.connect(ctx.destination);
+
+    if (instrumentType === 'oud') {
+      const osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freqHz, startTime);
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(2200, startTime);
+      filter.frequency.exponentialRampToValueAtTime(420, endTime);
+      filter.Q.setValueAtTime(1.8, startTime);
+
+      osc.connect(filter);
+      filter.connect(masterGain);
+
+      masterGain.gain.linearRampToValueAtTime(0.45, startTime + 0.01);
+      masterGain.gain.exponentialRampToValueAtTime(0.001, endTime);
+
+      osc.start(startTime);
+      osc.stop(endTime + 0.02);
+    } else if (instrumentType === 'qanun') {
+      [1, 2, 3, 4.02].forEach((mult, idx) => {
+        const osc = ctx.createOscillator();
+        osc.type = idx === 0 ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(freqHz * mult, startTime);
+
+        const g = ctx.createGain();
+        const amp = 0.34 / (idx + 1);
+        g.gain.setValueAtTime(0.0001, startTime);
+        g.gain.linearRampToValueAtTime(amp, startTime + 0.006);
+        g.gain.exponentialRampToValueAtTime(0.0001, startTime + duration * (1 - idx * 0.14));
+
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(startTime);
+        osc.stop(endTime + 0.02);
+      });
+    } else {
+      const osc1 = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      osc1.type = 'sine';
+      osc2.type = 'triangle';
+      osc1.frequency.setValueAtTime(freqHz, startTime);
+      osc2.frequency.setValueAtTime(freqHz * 2, startTime);
+
+      const g2 = ctx.createGain();
+      g2.gain.setValueAtTime(0.14, startTime);
+      g2.gain.exponentialRampToValueAtTime(0.0001, startTime + duration * 0.5);
+
+      osc1.connect(masterGain);
+      osc2.connect(g2);
+      g2.connect(masterGain);
+
+      masterGain.gain.linearRampToValueAtTime(0.45, startTime + 0.015);
+      masterGain.gain.exponentialRampToValueAtTime(0.0001, endTime);
+
+      osc1.start(startTime);
+      osc2.start(startTime);
+      osc1.stop(endTime + 0.02);
+      osc2.stop(endTime + 0.02);
+    }
+  }
+
+  // ==========================================================================
+  // STANDALONE OSCILLOSCOPE CANVAS
+  // ==========================================================================
+  const scope = { activeFreq: null, phase: 0 };
+
+  function drawScope() {
+    const rect = scopeCanvas.getBoundingClientRect();
+    const w = Math.max(300, Math.floor(rect.width));
+    const h = Math.max(120, Math.floor(rect.height));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    if (scopeCanvas.width !== Math.floor(w * dpr) || scopeCanvas.height !== Math.floor(h * dpr)) {
+      scopeCanvas.width = Math.floor(w * dpr);
+      scopeCanvas.height = Math.floor(h * dpr);
+    }
+    scopeCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    scopeCtx.clearRect(0, 0, w, h);
+
+    // Grid
+    scopeCtx.strokeStyle = 'rgba(245, 158, 11, 0.08)';
+    scopeCtx.lineWidth = 1;
+    for (let x = 0; x < w; x += 30) {
+      scopeCtx.beginPath(); scopeCtx.moveTo(x, 0); scopeCtx.lineTo(x, h); scopeCtx.stroke();
+    }
+    for (let y = 0; y < h; y += 25) {
+      scopeCtx.beginPath(); scopeCtx.moveTo(0, y); scopeCtx.lineTo(w, y); scopeCtx.stroke();
+    }
+    scopeCtx.strokeStyle = 'rgba(245, 158, 11, 0.22)';
+    scopeCtx.beginPath(); scopeCtx.moveTo(0, h / 2); scopeCtx.lineTo(w, h / 2); scopeCtx.stroke();
+
+    if (scope.activeFreq) {
+      scopeCtx.lineWidth = 2.5;
+      scopeCtx.strokeStyle = '#f59e0b';
+      scopeCtx.shadowColor = '#f59e0b';
+      scopeCtx.shadowBlur = 12;
+      scopeCtx.beginPath();
+      const cycles = (scope.activeFreq / 261.63) * 3.2;
+      for (let x = 0; x <= w; x += 2) {
+        const t = x / w;
+        const y = (h / 2) - Math.sin(t * Math.PI * 2 * cycles + scope.phase) * (h * 0.36);
+        if (x === 0) scopeCtx.moveTo(x, y);
+        else scopeCtx.lineTo(x, y);
+      }
+      scopeCtx.stroke();
+      scopeCtx.shadowBlur = 0;
+    }
+  }
+
+  let lastScopeTime = performance.now();
+  function animScope(now) {
+    const dt = (now - lastScopeTime) / 1000;
+    lastScopeTime = now;
+    if (scope.activeFreq) scope.phase += dt * 6;
+    drawScope();
+    requestAnimationFrame(animScope);
+  }
+  requestAnimationFrame(animScope);
+
+  // ==========================================================================
+  // 2-OCTAVE MICROTONAL KEYBOARD
+  // ==========================================================================
+  const keyElements = new Map();
+  let activePlayTimers = [];
+
+  function clearPlayTimers() {
+    activePlayTimers.forEach(t => clearTimeout(t));
+    activePlayTimers = [];
+    elBtnStop.style.display = 'none';
+    document.querySelectorAll('.mq-key-white.pressed, .mq-key-black.pressed, .mq-key-micro.pressed')
+      .forEach(el => el.classList.remove('pressed'));
+  }
+
+  function triggerKeyVisual(semitoneOffset, durationMs = 350, freq = null, label = '') {
+    const item = keyElements.get(semitoneOffset);
+    if (item) {
+      item.el.classList.add('pressed');
+      const t = setTimeout(() => item.el.classList.remove('pressed'), durationMs);
+      activePlayTimers.push(t);
+    }
+    if (freq) {
+      scope.activeFreq = freq;
+      elFreqReadout.textContent = `${freq.toFixed(2)} Hz (${label || mshMaqamGetNoteLabel(semitoneOffset)})`;
+    }
+  }
+
+  function buildKeyboard() {
+    elKeyboard.innerHTML = '';
+    keyElements.clear();
+    const maqam = MSH_MAQAM_DATA[appState.selectedMaqam] || MSH_MAQAM_DATA.rast;
+    const activeOffsets = new Set();
+
+    for (let oct = 0; oct < 2; oct++) {
+      maqam.semitones.forEach(st => {
+        activeOffsets.add(Number((st + oct * 12).toFixed(2)));
+      });
+    }
+
+    const whiteKeyWidthPct = 100 / 15;
+    const naturalSemis = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21, 23, 24];
+
+    function addKey(semitoneFloat, isWhite, slotIdx, leftOffsetPct) {
+      const isMicro = !Number.isInteger(semitoneFloat);
+      const inScale = activeOffsets.has(Number(semitoneFloat.toFixed(2)));
+      const isRoot = Math.abs(semitoneFloat - 0) < 0.01 || Math.abs(semitoneFloat - 12) < 0.01 || Math.abs(semitoneFloat - 24) < 0.01;
+      const freq = mshMaqamFreqFromBase(maqam.tonicHz, semitoneFloat);
+      const label = mshMaqamGetNoteLabel(semitoneFloat);
+
+      const el = document.createElement('div');
+      el.className = isWhite ? 'mq-key-white' : (isMicro ? 'mq-key-micro' : 'mq-key-black');
+      if (inScale) el.classList.add('in-scale');
+      if (isRoot) el.classList.add('root');
+
+      if (isWhite) {
+        el.style.right = `${slotIdx * whiteKeyWidthPct}%`;
+        el.innerHTML = `<span class="note-name">${label}</span><span class="freq-hz">${freq.toFixed(1)}</span>`;
+      } else {
+        el.style.right = `${leftOffsetPct}%`;
+        el.innerHTML = isMicro
+          ? `<span class="micro-symbol">𝄳</span><span class="note-name">${label}</span>`
+          : `<span class="note-name">${label}</span>`;
+      }
+
+      el.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        playNote(freq, appState.instrument || 'oud', 1.1);
+        triggerKeyVisual(semitoneFloat, 300, freq, `${label}${isMicro ? ' [𝄳]' : ''}`);
+      });
+
+      elKeyboard.appendChild(el);
+      keyElements.set(semitoneFloat, { el, freq, isMicro, name: label });
+    }
+
+    naturalSemis.forEach((st, idx) => addKey(st, true, idx, 0));
+
+    const blackKeyDefs = [
+      { st: 1, afterWhite: 0 }, { st: 3, afterWhite: 1 },
+      { st: 6, afterWhite: 3 }, { st: 8, afterWhite: 4 }, { st: 10, afterWhite: 5 },
+      { st: 13, afterWhite: 7 }, { st: 15, afterWhite: 8 },
+      { st: 18, afterWhite: 10 }, { st: 20, afterWhite: 11 }, { st: 22, afterWhite: 12 }
+    ];
+    blackKeyDefs.forEach(bk => {
+      const boundaryPct = (bk.afterWhite + 1) * whiteKeyWidthPct;
+      const widthPct = whiteKeyWidthPct * 0.64;
+      addKey(bk.st, false, 0, boundaryPct - widthPct / 2);
+    });
+
+    for (let st = 0.5; st < 24; st += 1.0) {
+      const prevWhiteIdx = Math.floor(st);
+      const boundaryPct = (prevWhiteIdx + 1) * whiteKeyWidthPct;
+      const widthPct = whiteKeyWidthPct * 0.58;
+      const offsetShift = blackKeyDefs.some(b => Math.floor(b.st) === prevWhiteIdx) ? -widthPct * 0.9 : 0;
+      addKey(st, false, 0, boundaryPct - widthPct / 2 + offsetShift);
+    }
+  }
+
+  function updateMaqamInfo() {
+    const maqam = MSH_MAQAM_DATA[appState.selectedMaqam] || MSH_MAQAM_DATA.rast;
+    elAjnasList.innerHTML = maqam.ajnas.map(a => `<p>• ${a}</p>`).join('');
+    elJinsPills.innerHTML = maqam.ajnas.map(a => `<span class="mq-pill">${a.split('(')[0].trim()}</span>`).join('');
+    elEmotionText.textContent = maqam.emotion;
+    elFreqReadout.textContent = `${maqam.tonicHz.toFixed(2)} Hz (${maqam.tonicName})`;
+    buildKeyboard();
+  }
+
+  elSelect.addEventListener('change', (e) => {
+    clearPlayTimers();
+    saveState({ selectedMaqam: e.target.value });
+    scope.activeFreq = null;
+    updateMaqamInfo();
+  });
+
+  elInst.addEventListener('change', (e) => {
+    saveState({ instrument: e.target.value });
+  });
+
+  // ==========================================================================
+  // AUTO-PLAY: SCALE & TAQSIM
+  // ==========================================================================
+  elBtnScale.addEventListener('click', () => {
+    clearPlayTimers();
+    const ctx = getAudioCtx();
+    if (!ctx) return;
+    const maqam = MSH_MAQAM_DATA[appState.selectedMaqam] || MSH_MAQAM_DATA.rast;
+    const inst = appState.instrument || 'oud';
+    const startT = ctx.currentTime + 0.06;
+    const stepDur = 0.34;
+
+    const seqUp = maqam.semitones.map(st => ({ st, dur: stepDur * 1.15 }));
+    const seqDown = [...maqam.semitones].reverse().slice(1).map(st => ({ st, dur: stepDur * 1.15 }));
+    const fullSeq = [...seqUp, ...seqDown];
+
+    fullSeq.forEach((item, idx) => {
+      const t = startT + idx * stepDur;
+      const freq = mshMaqamFreqFromBase(maqam.tonicHz, item.st);
+      playNote(freq, inst, item.dur, t);
+      const vt = setTimeout(() => triggerKeyVisual(item.st, 280, freq), Math.max(0, (t - ctx.currentTime) * 1000));
+      activePlayTimers.push(vt);
+    });
+
+    elBtnStop.style.display = 'inline-flex';
+    const endT = setTimeout(clearPlayTimers, (startT - ctx.currentTime + fullSeq.length * stepDur + 0.2) * 1000);
+    activePlayTimers.push(endT);
+  });
+
+  elBtnTaqsim.addEventListener('click', () => {
+    clearPlayTimers();
+    const ctx = getAudioCtx();
+    if (!ctx) return;
+    const maqam = MSH_MAQAM_DATA[appState.selectedMaqam] || MSH_MAQAM_DATA.rast;
+    const inst = appState.instrument || 'oud';
+    const startT = ctx.currentTime + 0.06;
+
+    const phrase = [
+      { idx: 0, len: 0.45 }, { idx: 2, len: 0.35 }, { idx: 3, len: 0.45 },
+      { idx: 4, len: 0.55 }, { idx: 3, len: 0.30 }, { idx: 2, len: 0.40 },
+      { idx: 1, len: 0.50 }, { idx: 0, len: 0.75 },
+      { idx: 4, len: 0.35 }, { idx: 5, len: 0.35 }, { idx: 6, len: 0.45 },
+      { idx: 7, len: 0.70 }, { idx: 6, len: 0.30 }, { idx: 5, len: 0.45 },
+      { idx: 7, len: 0.85 }
+    ];
+
+    let curT = startT;
+    phrase.forEach(p => {
+      const st = maqam.semitones[p.idx % 8];
+      const freq = mshMaqamFreqFromBase(maqam.tonicHz, st);
+      playNote(freq, inst, p.len * 1.4, curT);
+      const vt = setTimeout(() => triggerKeyVisual(st, p.len * 900, freq), Math.max(0, (curT - ctx.currentTime) * 1000));
+      activePlayTimers.push(vt);
+      curT += p.len;
+    });
+
+    elBtnStop.style.display = 'inline-flex';
+    const endT = setTimeout(clearPlayTimers, (curT - ctx.currentTime + 0.5) * 1000);
+    activePlayTimers.push(endT);
+  });
+
+  elBtnStop.addEventListener('click', clearPlayTimers);
+
+  // ==========================================================================
+  // EAR TRAINING MODE
+  // ==========================================================================
+  const elBtnTrainStart = $('msh-maqam-trainer-start');
+  const elBtnTrainReplay = $('msh-maqam-trainer-replay');
+  const elQuizOptions = $('msh-maqam-quiz-options');
+  const elQuizFeedback = $('msh-maqam-quiz-feedback');
+
+  let currentQuiz = null;
+
+  function generateRandomPhrase(maqam) {
+    const phrase = [{ st: maqam.semitones[0], len: 0.42 }];
+    const midDegrees = [1, 2, 3, 4];
+    for (let i = 0; i < 3; i++) {
+      const deg = midDegrees[Math.floor(Math.random() * midDegrees.length)];
+      phrase.push({ st: maqam.semitones[deg], len: 0.38 });
+    }
+    phrase.push({ st: maqam.semitones[4], len: 0.40 });
+    phrase.push({ st: maqam.semitones[7], len: 0.75 });
+    return phrase;
+  }
+
+  function playQuizPhrase() {
+    if (!currentQuiz) return;
+    clearPlayTimers();
+    const ctx = getAudioCtx();
+    if (!ctx) return;
+    const maqam = MSH_MAQAM_DATA[currentQuiz.correctMaqamId];
+    const startT = ctx.currentTime + 0.08;
+    let curT = startT;
+
+    currentQuiz.phrase.forEach(p => {
+      const freq = mshMaqamFreqFromBase(maqam.tonicHz, p.st);
+      playNote(freq, 'qanun', p.len * 1.3, curT);
+      const vt = setTimeout(() => { scope.activeFreq = freq; }, Math.max(0, (curT - ctx.currentTime) * 1000));
+      activePlayTimers.push(vt);
+      curT += p.len;
+    });
+    const endT = setTimeout(clearPlayTimers, (curT - ctx.currentTime + 0.4) * 1000);
+    activePlayTimers.push(endT);
+  }
+
+  function startNewQuiz() {
+    clearPlayTimers();
+    const allIds = Object.keys(MSH_MAQAM_DATA);
+    const correctId = allIds[Math.floor(Math.random() * allIds.length)];
+    const correctMaqam = MSH_MAQAM_DATA[correctId];
+    const phrase = generateRandomPhrase(correctMaqam);
+
+    currentQuiz = { correctMaqamId: correctId, phrase };
+
+    const distractors = allIds.filter(id => id !== correctId);
+    for (let i = distractors.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [distractors[i], distractors[j]] = [distractors[j], distractors[i]];
+    }
+    const choiceIds = [correctId, ...distractors.slice(0, 3)];
+    for (let i = choiceIds.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [choiceIds[i], choiceIds[j]] = [choiceIds[j], choiceIds[i]];
+    }
+
+    elQuizOptions.innerHTML = '';
+    elQuizOptions.style.opacity = '1';
+    elQuizOptions.style.pointerEvents = 'auto';
+    elQuizFeedback.style.color = '#e2e8f0';
+    elQuizFeedback.textContent = 'استمع بعناية ثم اختر المقام الصحيح:';
+    elBtnTrainReplay.disabled = false;
+
+    choiceIds.forEach(id => {
+      const m = MSH_MAQAM_DATA[id];
+      const btn = document.createElement('button');
+      btn.className = 'mq-quiz-btn';
+      btn.textContent = `${m.nameAr} (${m.nameEn})`;
+      btn.dataset.id = id;
+      btn.addEventListener('click', () => handleQuizAnswer(id, btn));
+      elQuizOptions.appendChild(btn);
+    });
+
+    setTimeout(playQuizPhrase, 120);
+  }
+
+  function handleQuizAnswer(chosenId, btnEl) {
+    if (!currentQuiz || btnEl.disabled) return;
+    clearPlayTimers();
+    elQuizOptions.querySelectorAll('.mq-quiz-btn').forEach(b => b.disabled = true);
+
+    let newScore = appState.score || 0;
+    let newStreak = appState.streak || 0;
+
+    if (chosenId === currentQuiz.correctMaqamId) {
+      btnEl.classList.add('correct');
+      newScore += 10;
+      newStreak += 1;
+      elQuizFeedback.textContent = `أحسنت! إجابة صحيحة 🎯 (+10 نقاط — سلسلة ${newStreak} 🔥)`;
+      elQuizFeedback.style.color = '#34d399';
+    } else {
+      btnEl.classList.add('wrong');
+      const correctBtn = elQuizOptions.querySelector(`[data-id="${currentQuiz.correctMaqamId}"]`);
+      if (correctBtn) correctBtn.classList.add('correct');
+      newStreak = 0;
+      const rightM = MSH_MAQAM_DATA[currentQuiz.correctMaqamId];
+      elQuizFeedback.textContent = `إجابة خاطئة — المقام الصحيح هو: ${rightM.nameAr} (${rightM.nameEn})`;
+      elQuizFeedback.style.color = '#f87171';
+    }
+
+    saveState({ score: newScore, streak: newStreak });
+    elScore.textContent = newScore;
+    elStreak.textContent = newStreak;
+
+    const nextT = setTimeout(startNewQuiz, 1800);
+    activePlayTimers.push(nextT);
+  }
+
+  elBtnTrainStart.addEventListener('click', startNewQuiz);
+  elBtnTrainReplay.addEventListener('click', playQuizPhrase);
+
+  updateMaqamInfo();
+})();
+</script>
+</body>
+</html>

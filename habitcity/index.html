@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>HabitCity — مدينة العادات</title>
+  <link rel="stylesheet" href="../shared.css">
+  <style>
+    .city-wrap{position:relative;display:flex;flex-direction:column;align-items:center;gap:16px}
+    .city-canvas{width:100%;max-width:720px;height:480px;touch-action:none;background:linear-gradient(180deg,#0a1628 0%,#0d1b2a 100%);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow)}
+    .city-hud{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:12px;width:100%;max-width:720px}
+    .city-stats{display:flex;gap:16px;flex-wrap:wrap;justify-content:center}
+    .stat{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 16px;background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.2);border-radius:var(--radius-sm)}
+    .stat__value{font-size:1.5rem;font-weight:700;color:var(--accent);font-family:"Cascadia Code",monospace}
+    .stat__label{font-size:.7rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.08em}
+    .day-night-toggle{display:flex;align-items:center;gap:8px;padding:8px 14px;background:rgba(255,255,255,0.04);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;transition:var(--transition);user-select:none}
+    .day-night-toggle:hover{border-color:var(--accent);background:rgba(56,189,248,0.1)}
+    .day-night-toggle__icon{font-size:1.2rem}
+    .day-night-toggle__text{font-weight:600;font-size:.85rem}
+    .habits-panel{width:100%;max-width:720px}
+    .habits-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+    .habit-card{display:flex;flex-direction:column;gap:8px;padding:12px;background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:var(--radius-sm);transition:var(--transition)}
+    .habit-card:hover{border-color:rgba(56,189,248,0.3)}
+    .habit-card__header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+    .habit-card__icon{font-size:1.5rem}
+    .habit-card__name{font-weight:600;font-size:.9rem;flex:1;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .habit-card__level{font-size:.65rem;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(56,189,248,0.18);color:var(--accent);border:1px solid rgba(56,189,248,0.3)}
+    .habit-card__streak{display:flex;align-items:center;justify-content:center;gap:6px;font-size:.8rem;color:var(--text-muted)}
+    .habit-card__streak-value{font-weight:700;color:var(--ok);font-family:"Cascadia Code",monospace}
+    .habit-card__progress{height:6px;background:rgba(255,255,255,0.06);border-radius:3px;overflow:hidden}
+    .habit-card__progress-bar{height:100%;border-radius:3px;transition:width .3s ease}
+    .habit-card__actions{display:flex;gap:6px;margin-top:4px}
+    .habit-card__btn{flex:1;padding:6px 8px;font-size:.7rem;border-radius:var(--radius-sm);border:none;cursor:pointer;font-weight:600;transition:var(--transition)}
+    .habit-card__btn--complete{background:rgba(52,211,153,0.18);color:var(--ok);border:1px solid rgba(52,211,153,0.3)}
+    .habit-card__btn--complete:hover{background:rgba(52,211,153,0.3)}
+    .habit-card__btn--complete:disabled{opacity:.4;cursor:not-allowed}
+    .habit-card__btn--reset{background:rgba(248,113,113,0.12);color:var(--danger);border:1px solid rgba(248,113,113,0.25)}
+    .habit-card__btn--reset:hover{background:rgba(248,113,113,0.2)}
+    .history-grid{display:grid;grid-template-columns:repeat(30,1fr);gap:3px;margin-top:16px}
+    .history-day{aspect-ratio:1;border-radius:3px;background:rgba(255,255,255,0.04);border:1px solid var(--border);transition:var(--transition);cursor:help}
+    .history-day--done{background:var(--ok);border-color:var(--ok)}
+    .history-day--partial{background:linear-gradient(135deg,var(--ok) 50%,rgba(255,255,255,0.04) 50%);border-color:var(--ok)}
+    .history-day--today{box-shadow:0 0 0 2px var(--accent)}
+    .history-legend{display:flex;gap:12px;justify-content:center;margin-top:10px;font-size:.7rem;color:var(--text-muted)}
+    .history-legend__item{display:flex;align-items:center;gap:4px}
+    .history-legend__dot{width:10px;height:10px;border-radius:2px}
+    @media (max-width:480px){
+      .city-canvas{height:360px}
+      .habits-grid{grid-template-columns:repeat(2,1fr)}
+      .city-stats{gap:8px}
+      .stat{padding:6px 10px}
+      .history-grid{gap:2px}
+    }
+  </style>
+</head>
+<body>
+  <header class="msh-topbar">
+    <a class="msh-topbar__home" href="../index.html">← الرئيسية</a>
+    <span class="msh-topbar__title">HabitCity</span>
+  </header>
+
+  <main class="msh-container">
+    <div class="city-wrap">
+      <canvas class="city-canvas" id="cityCanvas" aria-label="مدينة العادات ثلاثية الأبعاد"></canvas>
+
+      <div class="city-hud">
+        <div class="city-stats">
+          <div class="stat"><span class="stat__value" id="cityLevel">Lv.1</span><span class="stat__label">مستوى المدينة</span></div>
+          <div class="stat"><span class="stat__value" id="totalStreak">0</span><span class="stat__label">أطول سلسلة</span></div>
+          <div class="stat"><span class="stat__value" id="completedToday">0/6</span><span class="stat__label">مكتمل اليوم</span></div>
+        </div>
+        <div class="day-night-toggle" id="dayNightToggle" role="button" tabindex="0" aria-pressed="false">
+          <span class="day-night-toggle__icon" id="dnIcon">☀️</span>
+          <span class="day-night-toggle__text" id="dnText">نهار</span>
+        </div>
+      </div>
+
+      <div class="habits-panel">
+        <div class="msh-tabs" role="tablist">
+          <button class="msh-tab msh-tab--active" role="tab" data-tab="habits">العادات</button>
+          <button class="msh-tab" role="tab" data-tab="history">سجل 30 يوم</button>
+        </div>
+        <div class="msh-panel msh-panel--active" id="panelHabits" role="tabpanel">
+          <div class="habits-grid" id="habitsGrid"></div>
+        </div>
+        <div class="msh-panel" id="panelHistory" role="tabpanel">
+          <div class="history-grid" id="historyGrid" aria-label="شبكة السجل لـ 30 يوماً"></div>
+          <div class="history-legend">
+            <div class="history-legend__item"><span class="history-legend__dot" style="background:var(--ok)"></span>مكتمل</div>
+            <div class="history-legend__item"><span class="history-legend__dot" style="background:linear-gradient(135deg,var(--ok) 50%,rgba(255,255,255,0.04) 50%)"></span>جزئي</div>
+            <div class="history-legend__item"><span class="history-legend__dot" style="background:rgba(255,255,255,0.04);border:1px solid var(--border)"></span>فائت</div>
+            <div class="history-legend__item"><span class="history-legend__dot" style="background:rgba(255,255,255,0.04);border:1px solid var(--border);box-shadow:0 0 0 2px var(--accent)"></span>اليوم</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="../shared.js"></script>
+  <script>
+    (() => {
+      'use strict';
+
+      // ── Habits Data ──
+      const HABITS = [
+        { id: 'study', name: 'مذاكرة', icon: '📚', color: '#38bdf8', building: 'library' },
+        { id: 'walk', name: 'مشي يومي', icon: '🚶', color: '#fbbf24', building: 'path' },
+        { id: 'exercise', name: 'تمرين', icon: '💪', color: '#34d399', building: 'gym' },
+        { id: 'water', name: 'شرب مياه', icon: '💧', color: '#22d3ee', building: 'fountain' },
+        { id: 'prayer', name: 'أذكار/صلاة', icon: '🤲', color: '#a78bfa', building: 'mosque' },
+        { id: 'sleep', name: 'نوم منتظم', icon: '🌙', color: '#fb923c', building: 'house' }
+      ];
+
+      const STORE = MSH.store('msh_city_');
+      const STORE_KEY = 'city';
+
+      // ── State ──
+      let city = { level: 1, xp: 0, habits: {}, history: {}, isDay: true, lastDate: null };
+      let currentTab = 'habits';
+      let animationTime = 0;
+      let fireflies = [];
+      let lanterns = [];
+
+      // ── DOM ──
+      const canvas = document.getElementById('cityCanvas');
+      const cityLevelEl = document.getElementById('cityLevel');
+      const totalStreakEl = document.getElementById('totalStreak');
+      const completedTodayEl = document.getElementById('completedToday');
+      const dayNightToggle = document.getElementById('dayNightToggle');
+      const dnIcon = document.getElementById('dnIcon');
+      const dnText = document.getElementById('dnText');
+      const habitsGrid = document.getElementById('habitsGrid');
+      const historyGrid = document.getElementById('historyGrid');
+
+      // ── Canvas setup ──
+      const cityCanvas = MSH.canvas(canvas, drawCity);
+
+      // ── Helpers ──
+      function todayKey() { return new Date().toISOString().slice(0, 10); }
+      function genFireflies() {
+        fireflies = [];
+        for (let i = 0; i < 30; i++) {
+          fireflies.push({ x: Math.random(), y: 0.2 + Math.random() * 0.5, phase: Math.random() * Math.PI * 2, speed: 0.5 + Math.random() * 1.5 });
+        }
+      }
+      function genLanterns(buildings) {
+        lanterns = buildings.filter(b => b.type !== 'path').map(b => ({ x: b.x, y: b.y - b.h * 0.3, phase: Math.random() * Math.PI * 2 }));
+      }
+
+      // ── Storage ──
+      function loadCity() {
+        const saved = STORE.get(STORE_KEY);
+        if (saved) {
+          city = { ...city, ...saved };
+          if (city.lastDate !== todayKey()) {
+            city.lastDate = todayKey();
+            Object.keys(city.habits).forEach(h => { city.habits[h].doneToday = false; });
+          }
+        } else {
+          HABITS.forEach(h => { city.habits[h.id] = { streak: 0, best: 0, level: 1, doneToday: false, history: {} }; });
+          city.lastDate = todayKey();
+        }
+        genFireflies();
+        saveCity();
+      }
+      function saveCity() { STORE.set(STORE_KEY, city); }
+
+      // ── Building definitions (isometric) ──
+      const BUILDING_DEFS = {
+        library: { baseW: 60, baseH: 50, color: '#1e3a5f', windowColor: '#38bdf8', roofColor: '#0f172a', windows: [{ x: 0.2, y: 0.3, w: 0.25, h: 0.35 }, { x: 0.55, y: 0.3, w: 0.25, h: 0.35 }] },
+        gym: { baseW: 55, baseH: 45, color: '#14532d', windowColor: '#34d399', roofColor: '#0f172a', windows: [{ x: 0.15, y: 0.25, w: 0.3, h: 0.4 }, { x: 0.55, y: 0.25, w: 0.3, h: 0.4 }] },
+        fountain: { baseW: 40, baseH: 40, color: '#0e7490', windowColor: '#22d3ee', roofColor: '#0f172a', windows: [] },
+        mosque: { baseW: 65, baseH: 55, color: '#3b0764', windowColor: '#a78bfa', roofColor: '#0f172a', windows: [{ x: 0.2, y: 0.35, w: 0.25, h: 0.3 }, { x: 0.55, y: 0.35, w: 0.25, h: 0.3 }], dome: true },
+        house: { baseW: 50, baseH: 45, color: '#7c2d12', windowColor: '#fb923c', roofColor: '#431407', windows: [{ x: 0.15, y: 0.3, w: 0.3, h: 0.35 }, { x: 0.55, y: 0.3, w: 0.3, h: 0.35 }] },
+        path: { baseW: 80, baseH: 20, color: '#374151', windowColor: '#fbbf24', roofColor: '#1f2937', windows: [] }
+      };
+
+      // ── Iso projection ──
+      function iso(x, y, z = 0) {
+        const cx = canvas.width / 2;
+        const cy = canvas.height / 2 - 60;
+        const scale = Math.min(canvas.width, canvas.height) / 400 * 0.8;
+        return {
+          x: cx + (x - y) * Math.cos(Math.PI / 6) * scale,
+          y: cy + (x + y) * Math.sin(Math.PI / 6) * scale - z * scale
+        };
+      }
+
+      function drawIsoRect(ctx, x, y, w, h, z, color) {
+        const p0 = iso(x, y, z);
+        const p1 = iso(x + w, y, z);
+        const p2 = iso(x + w, y + h, z);
+        const p3 = iso(x, y + h, z);
+        const t0 = iso(x, y, z + h);
+        const t1 = iso(x + w, y, z + h);
+        const t2 = iso(x + w, y + h, z + h);
+        const t3 = iso(x, y + h, z + h);
+
+        // Top
+        ctx.beginPath();
+        ctx.moveTo(t0.x, t0.y); ctx.lineTo(t1.x, t1.y); ctx.lineTo(t2.x, t2.y); ctx.lineTo(t3.x, t3.y);
+        ctx.closePath(); ctx.fillStyle = color; ctx.fill();
+
+        // Right face
+        ctx.beginPath();
+        ctx.moveTo(t1.x, t1.y); ctx.lineTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.lineTo(t2.x, t2.y);
+        ctx.closePath(); ctx.fillStyle = darken(color, 20); ctx.fill();
+
+        // Left face
+        ctx.beginPath();
+        ctx.moveTo(t0.x, t0.y); ctx.lineTo(t3.x, t3.y); ctx.lineTo(p3.x, p3.y); ctx.lineTo(p0.x, p0.y);
+        ctx.closePath(); ctx.fillStyle = darken(color, 35); ctx.fill();
+      }
+
+      function darken(c, p) {
+        const n = parseInt(c.slice(1), 16);
+        const r = Math.max(0, ((n >> 16) & 255) * (100 - p) / 100);
+        const g = Math.max(0, ((n >> 8) & 255) * (100 - p) / 100);
+        const b = Math.max(0, (n & 255) * (100 - p) / 100);
+        return `rgb(${Math.round(r)},${Math.round(g)},${Math.round(b)})`;
+      }
+
+      function lighten(c, p) {
+        const n = parseInt(c.slice(1), 16);
+        const r = Math.min(255, ((n >> 16) & 255) + (255 - ((n >> 16) & 255)) * p / 100);
+        const g = Math.min(255, ((n >> 8) & 255) + (255 - ((n >> 8) & 255)) * p / 100);
+        const b = Math.min(255, (n & 255) + (255 - (n & 255)) * p / 100);
+        return `rgb(${Math.round(r)},${Math.round(g)},${Math.round(b)})`;
+      }
+
+      // ── Building positions on island ──
+      function getBuildingLayout() {
+        const centerX = 0, centerY = 0;
+        return [
+          { type: 'library', x: centerX - 90, y: centerY - 60, habitId: 'study' },
+          { type: 'gym', x: centerX + 40, y: centerY - 70, habitId: 'exercise' },
+          { type: 'fountain', x: centerX - 20, y: centerY + 10, habitId: 'water' },
+          { type: 'mosque', x: centerX - 100, y: centerY + 50, habitId: 'prayer' },
+          { type: 'house', x: centerX + 60, y: centerY + 40, habitId: 'sleep' },
+          { type: 'path', x: centerX - 40, y: centerY - 100, habitId: 'walk' }
+        ];
+      }
+
+      // ── Draw city ──
+      function drawCity(ctx) {
+        const w = canvas.width, h = canvas.height;
+        animationTime += 1/30;
+        ctx.clearRect(0, 0, w, h);
+
+        // Sky gradient
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, h);
+        if (city.isDay) {
+          skyGrad.addColorStop(0, '#0a1628'); skyGrad.addColorStop(0.5, '#1e3a5f'); skyGrad.addColorStop(1, '#0d1b2a');
+        } else {
+          skyGrad.addColorStop(0, '#050810'); skyGrad.addColorStop(0.5, '#0f172a'); skyGrad.addColorStop(1, '#030610');
+        }
+        ctx.fillStyle = skyGrad; ctx.fillRect(0, 0, w, h);
+
+        // Sun/Moon
+        const sunX = w * 0.85, sunY = h * 0.2;
+        ctx.beginPath(); ctx.arc(sunX, sunY, 40, 0, Math.PI * 2);
+        if (city.isDay) {
+          const grad = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, 40);
+          grad.addColorStop(0, '#fef08a'); grad.addColorStop(0.5, '#fde047'); grad.addColorStop(1, 'rgba(253,224,71,0)');
+          ctx.fillStyle = grad; ctx.fill();
+        } else {
+          const grad = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, 35);
+          grad.addColorStop(0, '#fef3c7'); grad.addColorStop(0.7, '#fde68a'); grad.addColorStop(1, 'rgba(253,230,138,0)');
+          ctx.fillStyle = grad; ctx.fill();
+          // Stars
+          ctx.fillStyle = '#fff';
+          for (let i = 0; i < 50; i++) {
+            const sx = (Math.sin(i * 12.9898) * 43758.5453) % 1 * w;
+            const sy = (Math.sin(i * 39.346) * 43758.5453) % 1 * h * 0.6;
+            ctx.beginPath(); ctx.arc(sx, sy, Math.random() * 1.5 + 0.5, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+
+        // Island base (grass/dirt)
+        const islandPts = [];
+        for (let a = 0; a < Math.PI * 2; a += Math.PI / 6) {
+          const r = 160 + Math.sin(a * 3 + animationTime * 0.5) * 15;
+          islandPts.push(iso(Math.cos(a) * r, Math.sin(a) * r, 0));
+        }
+        ctx.beginPath(); ctx.moveTo(islandPts[0].x, islandPts[0].y);
+        islandPts.forEach(p => ctx.lineTo(p.x, p.y)); ctx.closePath();
+        const islandGrad = ctx.createLinearGradient(0, h * 0.3, 0, h);
+        islandGrad.addColorStop(0, city.isDay ? '#166534' : '#14532d');
+        islandGrad.addColorStop(1, city.isDay ? '#052e16' : '#021508');
+        ctx.fillStyle = islandGrad; ctx.fill();
+        ctx.strokeStyle = city.isDay ? '#22c55e' : '#166534'; ctx.lineWidth = 2; ctx.stroke();
+
+        // Water around island
+        ctx.beginPath(); ctx.ellipse(w/2, h*1.2, w*0.9, h*0.5, 0, 0, Math.PI*2);
+        const waterGrad = ctx.createLinearGradient(0, h*0.5, 0, h);
+        waterGrad.addColorStop(0, city.isDay ? 'rgba(14,116,144,0.6)' : 'rgba(8,47,73,0.8)');
+        waterGrad.addColorStop(1, city.isDay ? 'rgba(8,47,73,0.8)' : 'rgba(3,20,35,0.9)');
+        ctx.fillStyle = waterGrad; ctx.fill();
+
+        // Buildings
+        const buildings = getBuildingLayout();
+        if (lanterns.length === 0) genLanterns(buildings);
+
+        buildings.forEach(b => {
+          const def = BUILDING_DEFS[b.type];
+          const habit = city.habits[b.habitId];
+          const level = habit?.level || 1;
+          const hScale = 1 + (level - 1) * 0.15;
+          const bh = def.baseH * hScale;
+          const bw = def.baseW * hScale;
+
+          // Building body
+          drawIsoRect(ctx, b.x - bw/2, b.y - bh/2, bw, bh, bh, def.color);
+
+          // Roof
+          const roofPts = [
+            iso(b.x - bw/2, b.y - bh/2, bh),
+            iso(b.x + bw/2, b.y - bh/2, bh),
+            iso(b.x, b.y, bh + bw * 0.5),
+            iso(b.x - bw/2, b.y + bh/2, bh),
+            iso(b.x + bw/2, b.y + bh/2, bh)
+          ];
+          ctx.beginPath();
+          ctx.moveTo(roofPts[0].x, roofPts[0].y); ctx.lineTo(roofPts[1].x, roofPts[1].y);
+          ctx.lineTo(roofPts[2].x, roofPts[2].y); ctx.lineTo(roofPts[3].x, roofPts[3].y);
+          ctx.lineTo(roofPts[4].x, roofPts[4].y); ctx.closePath();
+          ctx.fillStyle = def.roofColor; ctx.fill();
+
+          // Dome for mosque
+          if (def.dome) {
+            const domeTop = iso(b.x, b.y, bh + bw * 0.5);
+            ctx.beginPath(); ctx.ellipse(domeTop.x, domeTop.y, bw * 0.35, bw * 0.2, 0, 0, Math.PI * 2);
+            ctx.fillStyle = def.roofColor; ctx.fill();
+            ctx.beginPath(); ctx.ellipse(domeTop.x, domeTop.y - 5, bw * 0.2, bw * 0.1, 0, 0, Math.PI * 2);
+            ctx.fillStyle = lighten(def.roofColor, 20); ctx.fill();
+          }
+
+          // Windows (glowing at night)
+          if (!city.isDay && def.windows.length) {
+            def.windows.forEach(w => {
+              const wx = b.x - bw/2 + w.x * bw;
+              const wy = b.y - bh/2 + w.y * bh;
+              const ww = w.w * bw;
+              const wh = w.h * bh;
+              const p1 = iso(wx, wy, 2);
+              const p2 = iso(wx + ww, wy, 2);
+              const p3 = iso(wx + ww, wy + wh, 2);
+              const p4 = iso(wx, wy + wh, 2);
+              ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.lineTo(p3.x, p3.y); ctx.lineTo(p4.x, p4.y); ctx.closePath();
+              const glow = ctx.createRadialGradient(p1.x, p1.y, 0, p1.x, p1.y, ww);
+              glow.addColorStop(0, def.windowColor); glow.addColorStop(1, 'transparent');
+              ctx.fillStyle = glow; ctx.fill();
+            });
+          }
+
+          // Lanterns at night
+          if (!city.isDay) {
+            const ln = lanterns.find(l => Math.abs(l.x - b.x) < 1 && Math.abs(l.y - b.y) < 1);
+            if (ln) {
+              const lp = iso(b.x, b.y - def.baseH * 0.3, bh + 10);
+              const flicker = Math.sin(animationTime * 3 + ln.phase) * 0.3 + 0.7;
+              ctx.beginPath(); ctx.arc(lp.x, lp.y, 6 * flicker, 0, Math.PI * 2);
+              const lg = ctx.createRadialGradient(lp.x, lp.y, 0, lp.x, lp.y, 6);
+              lg.addColorStop(0, '#fef08a'); lg.addColorStop(0.5, '#fbbf24'); lg.addColorStop(1, 'transparent');
+              ctx.fillStyle = lg; ctx.fill();
+            }
+          }
+        });
+
+        // Fireflies at night
+        if (!city.isDay) {
+          fireflies.forEach(f => {
+            const fx = (f.x - 0.5) * w * 1.5 + w/2;
+            const fy = (f.y + Math.sin(animationTime * f.speed + f.phase) * 0.05) * h * 0.7;
+            const alpha = Math.sin(animationTime * 2 + f.phase) * 0.5 + 0.5;
+            ctx.beginPath(); ctx.arc(fx, fy, 2, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(253,224,71,${alpha * 0.8})`; ctx.fill();
+            ctx.beginPath(); ctx.arc(fx, fy, 6 * alpha, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(253,224,71,${alpha * 0.1})`; ctx.fill();
+          });
+        }
+
+        // Floating particles (day)
+        if (city.isDay) {
+          ctx.fillStyle = 'rgba(255,255,255,0.08)';
+          for (let i = 0; i < 15; i++) {
+            const px = (Math.sin(animationTime + i) * 0.5 + 0.5) * w;
+            const py = (Math.cos(animationTime * 0.7 + i * 2) * 0.3 + 0.4) * h;
+            ctx.beginPath(); ctx.arc(px, py, 1.5, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+      }
+
+      // ── UI Render ──
+      function renderHabits() {
+        habitsGrid.innerHTML = '';
+        let doneCount = 0;
+        HABITS.forEach(h => {
+          const data = city.habits[h.id];
+          const streak = data?.streak || 0;
+          const best = data?.best || 0;
+          const level = data?.level || 1;
+          const done = data?.doneToday || false;
+          if (done) doneCount++;
+          const progress = Math.min(100, (streak % 7) / 7 * 100);
+          const nextLevelAt = level * 7;
+
+          const card = document.createElement('div');
+          card.className = 'habit-card';
+          card.innerHTML = `
+            <div class="habit-card__header">
+              <span class="habit-card__icon">${h.icon}</span>
+              <span class="habit-card__name">${h.name}</span>
+              <span class="habit-card__level">Lv.${level}</span>
+            </div>
+            <div class="habit-card__streak">
+              <span>🔥</span>
+              <span class="habit-card__streak-value">${streak}</span>
+              <span style="color:var(--text-muted)">أفضل: ${best}</span>
+            </div>
+            <div class="habit-card__progress"><div class="habit-card__progress-bar" style="width:${progress}%;background:${h.color}"></div></div>
+            <div class="habit-card__actions">
+              <button class="habit-card__btn habit-card__btn--complete" data-habit="${h.id}" ${done ? 'disabled' : ''}>${done ? '✅ تم' : 'إكمال'}</button>
+              <button class="habit-card__btn habit-card__btn--reset" data-reset="${h.id}">إعادة</button>
+            </div>
+          `;
+          habitsGrid.appendChild(card);
+        });
+        completedTodayEl.textContent = `${doneCount}/6`;
+        completedTodayEl.style.color = doneCount === 6 ? 'var(--ok)' : 'var(--text)';
+        habitsGrid.querySelectorAll('[data-habit]').forEach(b => b.onclick = () => completeHabit(b.dataset.habit));
+        habitsGrid.querySelectorAll('[data-reset]').forEach(b => b.onclick = () => resetHabit(b.dataset.reset));
+      }
+
+      function renderHistory() {
+        historyGrid.innerHTML = '';
+        const today = todayKey();
+        for (let i = 29; i >= 0; i--) {
+          const d = new Date(); d.setDate(d.getDate() - i);
+          const key = d.toISOString().slice(0, 10);
+          let doneCount = 0;
+          HABITS.forEach(h => {
+            const hist = city.habits[h.id]?.history || {};
+            if (hist[key]) doneCount++;
+          });
+          const day = document.createElement('div');
+          day.className = 'history-day' + (doneCount === 6 ? ' history-day--done' : doneCount > 0 ? ' history-day--partial' : '') + (key === today ? ' history-day--today' : '');
+          day.title = `${key}: ${doneCount}/6 عادات`;
+          historyGrid.appendChild(day);
+        }
+      }
+
+      function renderStats() {
+        const maxStreak = Math.max(...HABITS.map(h => city.habits[h.id]?.streak || 0));
+        const avgLevel = Math.max(1, Math.round(HABITS.reduce((s, h) => s + (city.habits[h.id]?.level || 1), 0) / HABITS.length));
+        cityLevelEl.textContent = `Lv.${avgLevel}`;
+        cityLevelEl.style.color = avgLevel >= 5 ? 'var(--warn)' : avgLevel >= 3 ? 'var(--accent)' : 'var(--ok)';
+        totalStreakEl.textContent = maxStreak;
+      }
+
+      function renderDayNight() {
+        dnIcon.textContent = city.isDay ? '☀️' : '🌙';
+        dnText.textContent = city.isDay ? 'نهار' : 'ليل';
+        dayNightToggle.setAttribute('aria-pressed', city.isDay ? 'false' : 'true');
+      }
+
+      function renderTabs() {
+        document.querySelectorAll('.msh-tab').forEach(t => t.classList.toggle('msh-tab--active', t.dataset.tab === currentTab));
+        document.querySelectorAll('.msh-panel').forEach(p => p.classList.toggle('msh-panel--active', p.id === `panel${currentTab.charAt(0).toUpperCase() + currentTab.slice(1)}`));
+      }
+
+      // ── Actions ──
+      function completeHabit(id) {
+        const habit = city.habits[id];
+        if (!habit || habit.doneToday) return;
+        habit.doneToday = true;
+        habit.streak++;
+        if (habit.streak > habit.best) habit.best = habit.streak;
+        const newLevel = Math.floor(habit.streak / 7) + 1;
+        if (newLevel > habit.level) {
+          habit.level = newLevel;
+          MSH.audio.chime();
+          MSH.toast(`🎉 ${HABITS.find(h => h.id === id).name} وصل لمستوى ${newLevel}!`);
+        } else {
+          MSH.audio.beep(880, 0.1, 'sine', 0.15);
+          MSH.toast('✅ تم إكمال العادة');
+        }
+        const today = todayKey();
+        habit.history[today] = true;
+        saveCity();
+        renderHabits();
+        renderHistory();
+        renderStats();
+        checkAllDone();
+      }
+
+      function resetHabit(id) {
+        const habit = city.habits[id];
+        if (!habit) return;
+        if (!confirm(`إعادة تعيين "${HABITS.find(h => h.id === id).name}"؟ سيُفقد التقدم.`)) return;
+        habit.streak = 0; habit.best = 0; habit.level = 1; habit.doneToday = false; habit.history = {};
+        saveCity();
+        renderHabits(); renderHistory(); renderStats();
+        MSH.audio.buzzer();
+        MSH.toast('🔄 تم إعادة التعيين');
+      }
+
+      function checkAllDone() {
+        if (HABITS.every(h => city.habits[h.id]?.doneToday)) {
+          MSH.audio.chime();
+          MSH.toast('🏆 كل العادات مكتملة اليوم! مدينة مزدهرة!');
+        }
+      }
+
+      function toggleDayNight() {
+        city.isDay = !city.isDay;
+        saveCity();
+        renderDayNight();
+        genFireflies();
+      }
+
+      function switchTab(tab) {
+        currentTab = tab;
+        renderTabs();
+        if (tab === 'history') renderHistory();
+      }
+
+      // ── Init ──
+      loadCity();
+      renderHabits();
+      renderHistory();
+      renderStats();
+      renderDayNight();
+      renderTabs();
+
+      dayNightToggle.onclick = toggleDayNight;
+      dayNightToggle.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleDayNight(); } };
+      document.querySelectorAll('.msh-tab').forEach(t => t.onclick = () => switchTab(t.dataset.tab));
+    })();
+  </script>
+</body>
+</html>

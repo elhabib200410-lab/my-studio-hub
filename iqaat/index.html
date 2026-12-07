@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>معمل الإقاعات العربية (Arabic Rhythm & Iqa'at Lab)</title>
+<link rel="stylesheet" href="../shared.css">
+</head>
+<body>
+<header class="msh-topbar">
+  <a href="../index.html" class="msh-topbar__home">← الرئيسية</a>
+  <h1 class="msh-topbar__title">معمل الإقاعات العربية (Iqa'at Lab)</h1>
+</header>
+<main>
+  <div id="app-iqaat"></div>
+</main>
+<script src="../shared.js"></script>
+<script>
+/** @type {HTMLTemplateElement} */
+const mshIqaatTpl = document.createElement('template');
+mshIqaatTpl.id = 'tpl-iqaat';
+mshIqaatTpl.innerHTML = `
+<style>
+  :root {
+    --iq-bg: #0b0d10;
+    --iq-surface: #13161c;
+    --iq-border: #242a34;
+    --iq-amber: #f59e0b;
+    --iq-amber-glow: rgba(245, 158, 11, 0.35);
+    --iq-cyan: #06b6d4;
+    --iq-cyan-glow: rgba(6, 182, 212, 0.35);
+    --iq-purple: #8b5cf6;
+    --iq-text: #f8fafc;
+    --iq-muted: #94a3b8;
+  }
+  .iq-shell {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 16px 16px 48px;
+    direction: rtl;
+  }
+  .iq-hero {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .iq-hero h1 {
+    font-size: 1.5rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    background: linear-gradient(135deg, #fff 0%, var(--iq-amber) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .iq-hero p {
+    font-size: 0.85rem;
+    color: var(--iq-muted);
+  }
+  .iq-controls-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 18px;
+    background: var(--iq-surface);
+    border: 1px solid var(--iq-border);
+    border-radius: 14px;
+    margin-bottom: 16px;
+  }
+  .iq-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+  }
+  .iq-field label {
+    display: block;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--iq-muted);
+    margin-bottom: 4px;
+    font-weight: 600;
+  }
+  .iq-field select {
+    background: #0f1218;
+    color: var(--iq-text);
+    border: 1px solid var(--iq-border);
+    border-radius: 8px;
+    padding: 7px 12px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    outline: none;
+    cursor: pointer;
+  }
+  .iq-field select:focus {
+    border-color: var(--iq-amber);
+  }
+  .iq-btn {
+    border: 1px solid var(--iq-border);
+    background: #1a1f29;
+    color: var(--iq-text);
+    padding: 8px 16px;
+    border-radius: 9px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .iq-btn:hover {
+    border-color: var(--iq-amber);
+    background: #222936;
+    box-shadow: 0 0 12px var(--iq-amber-glow);
+  }
+  .iq-btn.primary {
+    background: linear-gradient(135deg, #d97706, #f59e0b);
+    border-color: #f59e0b;
+    color: #0b0d10;
+  }
+  .iq-btn.primary:hover {
+    box-shadow: 0 0 18px var(--iq-amber-glow);
+  }
+  .iq-btn.active {
+    background: linear-gradient(135deg, #0891b2, #06b6d4);
+    border-color: #06b6d4;
+    color: #fff;
+    box-shadow: 0 0 14px var(--iq-cyan-glow);
+  }
+
+  .iq-canvas-panel {
+    position: relative;
+    background: var(--iq-surface);
+    border: 1px solid var(--iq-border);
+    border-radius: 16px;
+    padding: 12px;
+    margin-bottom: 18px;
+    overflow: hidden;
+    min-height: 280px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  .iq-canvas-panel canvas {
+    width: 100%;
+    height: 300px;
+    display: block;
+    border-radius: 10px;
+    background: #07090c;
+  }
+  .iq-wheel-legend {
+    display: flex;
+    gap: 16px;
+    margin-top: 10px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--iq-muted);
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  .iq-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .iq-legend-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+  }
+
+  .iq-info-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+  .iq-card {
+    background: var(--iq-surface);
+    border: 1px solid var(--iq-border);
+    border-radius: 14px;
+    padding: 16px;
+  }
+  .iq-card h3 {
+    font-size: 0.92rem;
+    font-weight: 800;
+    margin-bottom: 10px;
+    color: var(--iq-amber);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .iq-card p {
+    font-size: 0.82rem;
+    line-height: 1.7;
+    color: #cbd5e1;
+  }
+
+  .iq-sequencer-box {
+    background: var(--iq-surface);
+    border: 1px solid var(--iq-border);
+    border-radius: 16px;
+    padding: 16px;
+    margin-bottom: 20px;
+  }
+  .iq-sequencer-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .iq-sequencer-head h3 {
+    font-size: 0.95rem;
+    font-weight: 800;
+    color: var(--iq-text);
+  }
+  .iq-steps-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(42px, 1fr));
+    gap: 8px;
+  }
+  .iq-step-btn {
+    background: #0f1218;
+    border: 1px solid var(--iq-border);
+    border-radius: 10px;
+    height: 64px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.12s ease;
+    user-select: none;
+    color: var(--iq-muted);
+  }
+  .iq-step-btn:hover {
+    border-color: var(--iq-amber);
+    background: #1a1f29;
+  }
+  .iq-step-btn.dum {
+    background: rgba(245, 158, 11, 0.15);
+    border-color: #f59e0b;
+    color: #f59e0b;
+    box-shadow: 0 0 10px var(--iq-amber-glow);
+  }
+  .iq-step-btn.tek {
+    background: rgba(6, 182, 212, 0.15);
+    border-color: #06b6d4;
+    color: #06b6d4;
+    box-shadow: 0 0 10px var(--iq-cyan-glow);
+  }
+  .iq-step-btn.current {
+    transform: scale(1.06);
+    box-shadow: 0 0 16px #fff;
+    border-color: #fff;
+  }
+  .iq-step-num {
+    font-size: 0.65rem;
+    opacity: 0.6;
+    margin-bottom: 2px;
+  }
+  .iq-step-val {
+    font-size: 0.85rem;
+    font-weight: 800;
+  }
+</style>
+
+<div class="iq-shell">
+  <div class="iq-hero">
+    <div>
+      <h1>معمل الإقاعات العربية (Arabic Rhythm & Iqa'at Lab)</h1>
+      <p>استكشف 8 إقاعات عربية كلاسيكية مع عجلة الإقاعات التفاعلية ومحاكي الصوتيات الحقيقي (دُم / تَك / إس).</p>
+    </div>
+  </div>
+
+  <div class="iq-controls-bar">
+    <div class="iq-group">
+      <div class="iq-field">
+        <label>الإيقاع (Rhythm)</label>
+        <select id="msh-iqaat-select"></select>
+      </div>
+      <div class="iq-field">
+        <label>السرعة (BPM: <span id="msh-bpm-val">100</span>)</label>
+        <input type="range" id="msh-bpm-slider" min="50" max="180" value="100" style="accent-color: var(--iq-amber); cursor: pointer; width: 130px; vertical-align: middle;">
+      </div>
+    </div>
+    <div class="iq-group">
+      <button id="msh-iqaat-tap" class="iq-btn">🥁 Tap Tempo</button>
+      <button id="msh-iqaat-play" class="iq-btn primary">▶ تشغيل الإيقاع</button>
+      <button id="msh-iqaat-stop" class="iq-btn" style="display:none;">■ إيقاف</button>
+    </div>
+  </div>
+
+  <div class="iq-canvas-panel">
+    <canvas id="msh-iqaat-wheel"></canvas>
+    <div class="iq-wheel-legend">
+      <div class="iq-legend-item"><div class="iq-legend-dot" style="background:#f59e0b; box-shadow:0 0 8px #f59e0b;"></div>دُم (Dum - عميق)</div>
+      <div class="iq-legend-item"><div class="iq-legend-dot" style="background:#06b6d4; box-shadow:0 0 8px #06b6d4;"></div>تَك (Tek - حاد)</div>
+      <div class="iq-legend-item"><div class="iq-legend-dot" style="background:#475569;"></div>إس (Rest - سكوت)</div>
+    </div>
+  </div>
+
+  <div class="iq-info-grid">
+    <div class="iq-card">
+      <h3>وصف الإيقاع والطابع</h3>
+      <p id="msh-iqaat-desc"></p>
+    </div>
+    <div class="iq-card">
+      <h3>الاستخدامات الموسيقية</h3>
+      <p id="msh-iqaat-usage"></p>
+    </div>
+  </div>
+
+  <div class="iq-sequencer-box">
+    <div class="iq-sequencer-head">
+      <h3 id="msh-sequencer-title">سلسلة النبضات التفاعلية (انقر للتبديل بين دُم / تَك / إس)</h3>
+      <span style="font-size:0.75rem; color:var(--iq-muted);">انقر على أي نبضة لتغيير نطقها الحي</span>
+    </div>
+    <div class="iq-steps-grid" id="msh-steps-grid"></div>
+  </div>
+</div>
+`;
+document.getElementById('app-iqaat').appendChild(mshIqaatTpl.content.cloneNode(true));
+</script>
+<script>
+// ============================================================================
+// IQAAT AUDIO ENGINE & LOGIC (Drift-free Web Audio lookahead scheduler)
+// ============================================================================
+const MSH_IQAAT_DATA = {
+  maqsum: {
+    id: 'maqsum',
+    nameAr: 'المقسوم (4/4)',
+    nameEn: 'Maqsum',
+    beats: [
+      { type: 'dum', label: 'دُم' },
+      { type: 'tek', label: 'تَك' },
+      { type: 'rest', label: 'إس' },
+      { type: 'dum', label: 'دُم' },
+      { type: 'tek', label: 'تَك' },
+      { type: 'rest', label: 'إس' },
+      { type: 'tek', label: 'تَك' },
+      { type: 'rest', label: 'إس' }
+    ],
+    desc: 'من أشهر وأهم الإقاعات في الموسيقى العربية والمشرقية. يتميز بمرونة عالية وحيوية تنبض بها أغلب قوالب الطرب والرقص.',
+    usage: 'يُستخدم في أغانى أم كلثوم، عبد الوهاب، والموسيقى الشعبية والشرقية المعاصرة.'
+  },
+  saidi: {
+    id: 'saidi',
+    nameAr: 'الصعيدي (4/4)',
+    nameEn: 'Saidi',
+    beats: [
+      { type: 'dum', label: 'دُم' },
+      { type: 'tek', label: 'تَك' },
+      { type: 'rest', label: 'إس' },
+      { type: 'dum', label: 'دُم' },
+      { type: 'dum', label: 'دُم' },
+      { type: 'rest', label: 'إس' },
+      { type: 'tek', label: 'تَك' },
+      { type: 'rest', label: 'إس' }
+    ],
+    desc: 'إيقاع صعيدي حماسي ذو أصول ريفية مصرية أصيلة، يتميز بنبرتين متتاليتين من "دُم" تعطيان طابعاً قوياً ونابضاً بالحياة.',
+    usage: 'يُستخدم في الفلكور الصعيدي، الرقص بالعصا، والأغاني الشعبية الحماسية.'
+  },
+  baladi: {
+    id: 'baladi',
+    nameAr: 'البلدي (4/4)',
+    nameEn: 'Baladi',
+    beats: [
+      { type: 'dum', label: 'دُم' },
+      { type: 'dum', label: 'دُم' },
+      { type: 'rest', label: 'إس' },
+      { type: 'tek', label: 'تَك' },
+      { type: 'dum', label: 'دُم' },
+      { type: 'rest', label: 'إس' },
+      { type: 'tek', label: 'تَك' },
+      { type: 'rest', label: 'إس' }
+    ],
+    desc: 'إيقاع مصري أصيل ينبض بالروح الشعبية الدافئة، يتميز بثقل دُماته الأولى واسترخائه الإيقاعي البديع.',
+    usage: 'يُستخدم في الرقص البلدي، الأغاني الشعبية التقليدية، ومقدمات الطرب الشعبي.'
+  },
+  wahda_kabira: {
+    id: 'wahda_kabira',
+    nameAr: 'الوحدة الكبيرة (4/4)',
+    nameEn: 'Wahda Kabira',
+    beats: [
+      { type: 'dum', label: 'دُم' },
+      { type: 'rest', label: 'إس' },
+      { type: 'rest', label: 'إس' },
+      { type: 'rest', label: 'إس' },
+      { type: 'tek', label: 'تَك' },
+      { type: 'rest', label: 'إس' },
+      { type: 'rest', label: 'إس' },
+      { type: 'rest', label: 'إس' }
+    ],
+    desc: 'إيقاع طربي رصين وبطء فخم يُبنى عليه الكثير من الأغاني الطويلة والموشحات والقدود الحلبية.',
+    usage: 'القصائد، الموشحات الأندلسية، وأغاني الطرب الأصيل.'
+  },
+  malfuf: {
+    id: 'malfuf',
+    nameAr: 'الملفوف (2/4)',
+    nameEn: 'Malfuf',
+    beats: [
+      { type: 'dum', label: 'دُم' },
+      { type: 'tek', label: 'تَك' },
+      { type: 'tek', label: 'تَك' }
+    ],
+    desc: 'إيقاع سريع وخفيف (ملفوف) يعتمد على ثلاث نبضات رشيدة تعطي شعوراً بالدوران والسرعة المرنة.',
+    usage: 'الرقصات الفلكورية الخفيفة، أغاني البدايات السريعة، والرقص الشرقي.'
+  },
+  darij: {
+    id: 'darij',
+    nameAr: 'الدارج (3/4)',
+    nameEn: 'Darij',
+    beats: [
+      { type: 'dum', label: 'دُم' },
+      { type: 'tek', label: 'تَك' },
+      { type: 'tek', label: 'تَك' }
+    ],
+    desc: 'إيقاع ثلاثي سلس يشبه الفالس الغربي لكن بروح شرقية دافئة.',
+    usage: 'الأغاني الإيقاعية الخفيفة والفلكور الشامي والمصري.'
+  },
+  samai_thaqil: {
+    id: 'samai_thaqil',
+    nameAr: 'السماعي الثقيل (10/8)',
+    nameEn: 'Samai Thaqil',
+    beats: [
+      { type: 'dum', label: 'دُم' },
+      { type: 'rest', label: 'إس' },
+      { type: 'rest', label: 'إس' },
+      { type: 'tek', label: 'تَك' },
+      { type: 'rest', label: 'إس' },
+      { type: 'dum', label: 'دُم' },
+      { type: 'dum', label: 'دُم' },
+      { type: 'tek', label: 'تَك' },
+      { type: 'rest', label: 'إس' },
+      { type: 'rest', label: 'إس' }
+    ],
+    desc: 'سيد الإقاعات العثمانية والعربية الكلاسيكية (10/8)، يتألف من تقسيمات معقدة وفخمة تضفي هيبة وطرباً أصيلاً.',
+    usage: 'السماعي, البشارف، والمؤلفات الآلية الكلاسيكية.'
+  },
+  waltz: {
+    id: 'waltz',
+    nameAr: 'الفالس (3/4)',
+    nameEn: 'Waltz',
+    beats: [
+      { type: 'dum', label: 'دُم' },
+      { type: 'tek', label: 'تَك' },
+      { type: 'tek', label: 'تَك' }
+    ],
+    desc: 'إيقاع ثلاثي هادئ وراقص يتميز بنبرة عميقة أولية تتبعها ضربات خفيفة.',
+    usage: 'الأغاني الطربية ذات الطابع الرومانسي والكلاسيكي.'
+  }
+};
+
+(function initIqaatLab() {
+  const store = MSH.store('msh_iqaat_state');
+
+  const $ = (id) => document.getElementById(id);
+  const elSelect = $('msh-iqaat-select');
+  const elBpmSlider = $('msh-bpm-slider');
+  const elBpmVal = $('msh-bpm-val');
+  const elBtnTap = $('msh-iqaat-tap');
+  const elBtnPlay = $('msh-iqaat-play');
+  const elBtnStop = $('msh-iqaat-stop');
+  const elDesc = $('msh-iqaat-desc');
+  const elUsage = $('msh-iqaat-usage');
+  const elStepsGrid = $('msh-steps-grid');
+
+  // Populate Select
+  Object.values(MSH_IQAAT_DATA).forEach(r => {
+    const opt = document.createElement('option');
+    opt.value = r.id;
+    opt.textContent = r.nameAr;
+    elSelect.appendChild(opt);
+  });
+
+  const savedState = store.get() || {};
+  elSelect.value = savedState.selectedRhythm || 'maqsum';
+  elBpmSlider.value = savedState.bpm || 100;
+  elBpmVal.textContent = savedState.bpm || 100;
+
+  function getCurrentBeats() {
+    const rId = elSelect.value;
+    const state = store.get() || {};
+    const customMap = state.customBeatsMap || {};
+    if (customMap[rId]) return customMap[rId];
+    return MSH_IQAAT_DATA[rId].beats.map(b => b.type);
+  }
+
+  function saveCurrentBeats(beatsArray) {
+    const rId = elSelect.value;
+    const state = store.get() || {};
+    state.customBeatsMap = state.customBeatsMap || {};
+    state.customBeatsMap[rId] = beatsArray;
+    store.set('customBeatsMap', state.customBeatsMap);
+  }
+
+  // ==========================================================================
+  // REALISTIC PERCUSSION SYNTHESIS (Darbuka / Riq)
+  // ==========================================================================
+  function playPercussionHit(type, when = 0) {
+    if (type === 'rest') return;
+    MSH.audio.ensure();
+    const ctx = MSH.audio.ctx;
+    const startTime = when > 0 ? when : ctx.currentTime;
+
+    const masterGain = ctx.createGain();
+    masterGain.connect(ctx.destination);
+
+    if (type === 'dum') {
+      // Pitch-dropping low sine thump for Dum (Darbuka bass)
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(145, startTime);
+      osc.frequency.exponentialRampToValueAtTime(52, startTime + 0.12);
+
+      g.gain.setValueAtTime(0.0001, startTime);
+      g.gain.linearRampToValueAtTime(0.75, startTime + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.001, startTime + 0.32);
+
+      osc.connect(g);
+      g.connect(masterGain);
+      osc.start(startTime);
+      osc.stop(startTime + 0.34);
+    } else if (type === 'tek') {
+      // Crisp band-passed noise + transient snap for Tek (Rim / Edge high snap)
+      const bufferSize = ctx.sampleRate * 0.08;
+      const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+
+      const noise = ctx.createBufferSource();
+      noise.buffer = buffer;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(3200, startTime);
+      filter.Q.setValueAtTime(3.5, startTime);
+
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, startTime);
+      g.gain.linearRampToValueAtTime(0.55, startTime + 0.003);
+      g.gain.exponentialRampToValueAtTime(0.001, startTime + 0.09);
+
+      noise.connect(filter);
+      filter.connect(g);
+      g.connect(masterGain);
+
+      noise.start(startTime);
+    }
+  }
+
+  // ==========================================================================
+  // DRIFT-FREE WEB AUDIO LOOKAHEAD SCHEDULER
+  // ==========================================================================
+  let isPlaying = false;
+  let timerWorkerId = null;
+  let currentStepIdx = 0;
+  let nextNoteTime = 0.0;
+  const lookahead = 25.0; // ms
+  const scheduleAheadTime = 0.1; // seconds
+
+  function nextNote() {
+    const beats = getCurrentBeats();
+    const bpm = Number(elBpmSlider.value);
+    // 4 sixteenth notes per beat or standard beat duration
+    // Let's make each beat in beats array equal to 1 beat (quarter note equivalent or eighth note)
+    const secondsPerBeat = 60.0 / bpm;
+    nextNoteTime += secondsPerBeat * 0.5; // Eighth note step
+    currentStepIdx = (currentStepIdx + 1) % beats.length;
+  }
+
+  function scheduleNote(stepIndex, time) {
+    const beats = getCurrentBeats();
+    const beatType = beats[stepIndex];
+    playPercussionHit(beatType, time);
+
+    // Schedule visual update on wheel and sequencer grid
+    const delayMs = (time - MSH.audio.ctx.currentTime) * 1000;
+    setTimeout(() => {
+      if (!isPlaying) return;
+      highlightStepUI(stepIndex);
+      wheelState.activeBeatIndex = stepIndex;
+      wheelState.pulseIntensity = beatType === 'dum' ? 1.0 : (beatType === 'tek' ? 0.8 : 0.2);
+    }, Math.max(0, delayMs));
+  }
+
+  function scheduler() {
+    if (!isPlaying) return;
+    const ctx = MSH.audio.ctx;
+    while (nextNoteTime < ctx.currentTime + scheduleAheadTime) {
+      scheduleNote(currentStepIdx, nextNoteTime);
+      nextNote();
+    }
+    timerWorkerId = setTimeout(scheduler, lookahead);
+  }
+
+  function startRhythm() {
+    if (isPlaying) return;
+    MSH.audio.ensure();
+    isPlaying = true;
+    currentStepIdx = 0;
+    nextNoteTime = MSH.audio.ctx.currentTime + 0.05;
+    elBtnPlay.style.display = 'none';
+    elBtnStop.style.display = 'inline-flex';
+    scheduler();
+  }
+
+  function stopRhythm() {
+    isPlaying = false;
+    if (timerWorkerId) clearTimeout(timerWorkerId);
+    timerWorkerId = null;
+    elBtnPlay.style.display = 'inline-flex';
+    elBtnStop.style.display = 'none';
+    clearStepUIHighlights();
+    wheelState.activeBeatIndex = -1;
+    wheelState.pulseIntensity = 0;
+  }
+
+  elBtnPlay.addEventListener('click', startRhythm);
+  elBtnStop.addEventListener('click', stopRhythm);
+
+  // ==========================================================================
+  // GLOWING CIRCULAR RHYTHM WHEEL CANVAS (MSH.canvas + getPoint(e))
+  // ==========================================================================
+  const wheelState = {
+    activeBeatIndex: -1,
+    pulseIntensity: 0,
+    rotationAngle: 0
+  };
+
+  const wheelCanvas = MSH.canvas('msh-iqaat-wheel', (ctx) => {
+    const w = ctx.canvas.width;
+    const h = ctx.canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    const cx = w / 2;
+    const cy = h / 2;
+    const radius = Math.min(cx, cy) - 38;
+
+    // Background circle ring
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+    ctx.lineWidth = 14;
+    ctx.stroke();
+
+    // Outer glow aura when playing
+    if (isPlaying && wheelState.pulseIntensity > 0) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius + 6, 0, Math.PI * 2);
+      ctx.strokeStyle = wheelState.pulseIntensity === 1.0 ? 'rgba(245, 158, 11, 0.4)' : 'rgba(6, 182, 212, 0.4)';
+      ctx.lineWidth = 6;
+      ctx.stroke();
+    }
+
+    const beats = getCurrentBeats();
+    const totalBeats = beats.length;
+    const angleStep = (Math.PI * 2) / totalBeats;
+
+    // Draw beat nodes
+    beats.forEach((bType, idx) => {
+      const angle = idx * angleStep - Math.PI / 2;
+      const nodeX = cx + Math.cos(angle) * radius;
+      const nodeY = cy + Math.sin(angle) * radius;
+
+      const isActiveNode = wheelState.activeBeatIndex === idx;
+      const nodeRadius = isActiveNode ? 22 : 16;
+
+      ctx.beginPath();
+      ctx.arc(nodeX, nodeY, nodeRadius, 0, Math.PI * 2);
+
+      if (bType === 'dum') {
+        ctx.fillStyle = isActiveNode ? '#fbbf24' : '#d97706';
+        ctx.shadowColor = '#f59e0b';
+        ctx.shadowBlur = isActiveNode ? 20 : 8;
+      } else if (bType === 'tek') {
+        ctx.fillStyle = isActiveNode ? '#22d3ee' : '#0891b2';
+        ctx.shadowColor = '#06b6d4';
+        ctx.shadowBlur = isActiveNode ? 20 : 8;
+      } else {
+        ctx.fillStyle = isActiveNode ? '#cbd5e1' : '#334155';
+        ctx.shadowBlur = 0;
+      }
+
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = isActiveNode ? '#fff' : 'rgba(255,255,255,0.2)';
+      ctx.stroke();
+
+      // Label inside node
+      ctx.fillStyle = bType === 'rest' && !isActiveNode ? '#94a3b8' : '#0b0d10';
+      ctx.font = 'bold 11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const labelText = bType === 'dum' ? 'دُم' : (bType === 'tek' ? 'تَك' : 'إس');
+      ctx.fillText(labelText, nodeX, nodeY);
+    });
+
+    // Sweeping radial hand pulsing amber on dum, cyan on tek, dim on rest
+    if (isPlaying && wheelState.activeBeatIndex >= 0) {
+      const targetAngle = wheelState.activeBeatIndex * angleStep - Math.PI / 2;
+      wheelState.rotationAngle += (targetAngle - wheelState.rotationAngle) * 0.25;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(wheelState.rotationAngle);
+
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, -radius + 10);
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = wheelState.pulseIntensity === 1.0 ? '#f59e0b' : (wheelState.pulseIntensity >= 0.8 ? '#06b6d4' : '#64748b');
+      ctx.shadowColor = ctx.strokeStyle;
+      ctx.shadowBlur = 14;
+      ctx.stroke();
+
+      // Center dot
+      ctx.beginPath();
+      ctx.arc(0, 0, 7, 0, Math.PI * 2);
+      ctx.fillStyle = '#fff';
+      ctx.fill();
+
+      ctx.restore();
+    }
+  });
+
+  // Clickable beat nodes on canvas via getPoint(e)
+  const canvasEl = $('msh-iqaat-wheel');
+  canvasEl.addEventListener('pointerdown', (e) => {
+    const pt = wheelCanvas.getPoint(e);
+    const rect = canvasEl.getBoundingClientRect();
+    const w = canvasEl.width;
+    const h = canvasEl.height;
+    const cx = w / 2;
+    const cy = h / 2;
+    const r = Math.min(cx, cy) - 38;
+
+    const dx = pt.x - cx;
+    const dy = pt.y - cy;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+
+    // If clicked near the outer ring where nodes are
+    if (Math.abs(dist - r) < 35) {
+      let angle = Math.atan2(dy, dx) + Math.PI / 2;
+      if (angle < 0) angle += Math.PI * 2;
+      const beats = getCurrentBeats();
+      const totalBeats = beats.length;
+      const angleStep = (Math.PI * 2) / totalBeats;
+      let clickedIdx = Math.round(angle / angleStep) % totalBeats;
+
+      // Cycle beat type: dum -> tek -> rest -> dum
+      const currentType = beats[clickedIdx];
+      const nextType = currentType === 'dum' ? 'tek' : (currentType === 'tek' ? 'rest' : 'dum');
+      beats[clickedIdx] = nextType;
+      saveCurrentBeats(beats);
+      renderSequencerGrid();
+      playPercussionHit(nextType);
+      MSH.toast(`🔄 نبضة ${clickedIdx + 1}: ${nextType === 'dum' ? 'دُم' : (nextType === 'tek' ? 'تَك' : 'إس')}`);
+    }
+  });
+
+  // ==========================================================================
+  // SEQUENCER GRID & UI RENDERERS
+  // ==========================================================================
+  function renderSequencerGrid() {
+    elStepsGrid.innerHTML = '';
+    const beats = getCurrentBeats();
+    beats.forEach((bType, idx) => {
+      const btn = document.createElement('div');
+      btn.className = `iq-step-btn ${bType}`;
+      btn.dataset.index = idx;
+      btn.innerHTML = `
+        <span class="iq-step-num">${idx + 1}</span>
+        <span class="iq-step-val">${bType === 'dum' ? 'دُم' : (bType === 'tek' ? 'تَك' : 'إس')}</span>
+      `;
+      btn.addEventListener('click', () => {
+        const cur = beats[idx];
+        const next = cur === 'dum' ? 'tek' : (cur === 'tek' ? 'rest' : 'dum');
+        beats[idx] = next;
+        saveCurrentBeats(beats);
+        renderSequencerGrid();
+        playPercussionHit(next);
+      });
+      elStepsGrid.appendChild(btn);
+    });
+  }
+
+  function highlightStepUI(idx) {
+    const stepEls = elStepsGrid.querySelectorAll('.iq-step-btn');
+    stepEls.forEach((el, i) => {
+      if (i === idx) el.classList.add('current');
+      else el.classList.remove('current');
+    });
+  }
+
+  function clearStepUIHighlights() {
+    elStepsGrid.querySelectorAll('.iq-step-btn').forEach(el => el.classList.remove('current'));
+  }
+
+  function updateRhythmInfo() {
+    const rId = elSelect.value;
+    const rhythm = MSH_IQAAT_DATA[rId];
+    elDesc.textContent = rhythm.desc;
+    elUsage.textContent = rhythm.usage;
+    store.set('selectedRhythm', rId);
+    if (isPlaying) stopRhythm();
+    renderSequencerGrid();
+  }
+
+  elSelect.addEventListener('change', updateRhythmInfo);
+
+  elBpmSlider.addEventListener('input', (e) => {
+    const val = Number(e.target.value);
+    elBpmVal.textContent = val;
+    store.set('bpm', val);
+  });
+
+  // Tap Tempo
+  let tapTimes = [];
+  elBtnTap.addEventListener('click', () => {
+    const now = performance.now();
+    tapTimes.push(now);
+    if (tapTimes.length > 4) tapTimes.shift();
+    if (tapTimes.length >= 2) {
+      let intervals = [];
+      for (let i = 1; i < tapTimes.length; i++) {
+        intervals.push(tapTimes[i] - tapTimes[i - 1]);
+      }
+      const avgInterval = intervals.reduce((a, b) => a + b, 0) / intervals.length;
+      let calculatedBpm = Math.round(60000 / avgInterval);
+      calculatedBpm = Math.max(50, Math.min(180, calculatedBpm));
+      elBpmSlider.value = calculatedBpm;
+      elBpmVal.textContent = calculatedBpm;
+      store.set('bpm', calculatedBpm);
+      MSH.toast(`🥁 تم ضبط السرعة: ${calculatedBpm} BPM`);
+    } else {
+      MSH.toast('🥁 انقر مرة أخرى لحساب السرعة...');
+    }
+  });
+
+  // Initial load
+  updateRhythmInfo();
+})();
+</script>
+</body>
+</html>

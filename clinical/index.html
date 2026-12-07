@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>مونيتور ECG ومحطة OSCE</title>
+  <link rel="stylesheet" href="../shared.css">
+  <style>
+    .ecg-monitor{display:grid;grid-template-rows:auto 1fr auto;min-height:100vh;gap:0}
+    .ecg-screen{position:relative;background:#05100a;overflow:hidden}
+    .ecg-screen::before{content:'';position:absolute;inset:0;background-image:linear-gradient(rgba(52,211,153,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(52,211,153,0.03) 1px,transparent 1px);background-size:40px 40px;pointer-events:none;z-index:1}
+    .ecg-screen::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 19px,rgba(52,211,153,0.08) 20px);pointer-events:none;z-index:1}
+    .ecg-canvas{display:block;width:100%;height:100%}
+    .vitals-bar{display:flex;gap:16px;padding:12px 20px;background:rgba(5,16,10,0.9);border-top:1px solid rgba(52,211,153,0.2);flex-wrap:wrap;justify-content:center}
+    .vital{display:flex;flex-direction:column;align-items:center;min-width:80px}
+    .vital__label{font-size:.65rem;text-transform:uppercase;letter-spacing:.1em;color:#34d399;opacity:.7}
+    .vital__value{font-family:"Cascadia Code",monospace;font-size:1.6rem;font-weight:700;color:#34d399;text-shadow:0 0 8px rgba(52,211,153,0.5)}
+    .vital__unit{font-size:.7rem;color:#34d399;opacity:.5}
+    .controls-panel{padding:16px 20px;background:rgba(17,24,39,0.8);border-top:1px solid var(--border);display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+    .rhythm-select{flex:1;min-width:200px;max-width:300px}
+    .quiz-badge{background:rgba(251,191,36,0.15);border:1px solid rgba(251,191,36,0.3);color:var(--warn);padding:4px 12px;border-radius:999px;font-size:.75rem;font-weight:700}
+    .tabs{margin-top:12px}
+    .tab-panel{padding:16px}
+    .pearls{background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.2);border-radius:var(--radius);padding:16px;font-size:.9rem;line-height:1.8;white-space:pre-wrap}
+    .checklist{display:grid;gap:8px}
+    .checklist-item{display:flex;align-items:center;gap:12px;padding:10px 14px;background:rgba(255,255,255,0.04);border:1px solid var(--border);border-radius:var(--radius-sm);transition:var(--transition)}
+    .checklist-item:hover{border-color:rgba(56,189,248,0.3)}
+    .checklist-item input[type="checkbox"]{width:20px;height:20px;accent-color:var(--accent);flex-shrink:0}
+    .checklist-item label{flex:1;cursor:pointer;font-size:.9rem}
+    .checklist-item input[type="checkbox"]:checked + label{text-decoration:line-through;color:var(--text-muted)}
+    .timer-display{font-family:"Cascadia Code",monospace;font-size:clamp(2rem,6vw,3.5rem);font-weight:700;text-align:center;color:var(--accent);text-shadow:0 0 20px rgba(56,189,248,0.4);margin:16px 0}
+    .timer-display--warn{color:var(--warn);text-shadow:0 0 20px rgba(251,191,36,0.4)}
+    .timer-display--danger{color:var(--danger);text-shadow:0 0 20px rgba(248,113,113,0.5);animation:blink 1s ease-in-out infinite}
+    @keyframes blink{0%,100%{opacity:1}50%{opacity:.5}}
+    .quiz-ui{text-align:center}
+    .quiz-rhythm{font-size:1.5rem;font-weight:700;color:var(--text);margin:16px 0;font-family:"Cascadia Code",monospace}
+    .quiz-stats{display:flex;gap:24px;justify-content:center;margin:16px 0;font-size:.9rem}
+    .quiz-stat{display:flex;flex-direction:column;align-items:center}
+    .quiz-stat__val{font-family:"Cascadia Code",monospace;font-size:1.5rem;font-weight:700;color:var(--accent)}
+    .quiz-stat__lbl{font-size:.7rem;color:var(--text-muted);text-transform:uppercase}
+    .quiz-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:16px}
+    .quiz-btn{padding:12px;border-radius:var(--radius-sm);border:1px solid var(--border);background:rgba(255,255,255,0.04);color:var(--text);font-weight:600;cursor:pointer;transition:var(--transition)}
+    .quiz-btn:hover{border-color:var(--accent);background:rgba(56,189,248,0.1)}
+    .quiz-btn--correct{background:rgba(52,211,153,0.2);border-color:var(--ok);color:var(--ok)}
+    .quiz-btn--wrong{background:rgba(248,113,113,0.2);border-color:var(--danger);color:var(--danger)}
+    .hidden{display:none!important}
+    @media (max-width:480px){
+      .vital__value{font-size:1.2rem}
+      .controls-panel{flex-direction:column;align-items:stretch}
+      .rhythm-select{max-width:none}
+      .quiz-options{grid-template-columns:1fr}
+    }
+  </style>
+</head>
+<body>
+  <header class="msh-topbar">
+    <a class="msh-topbar__home" href="../index.html">← الرئيسية</a>
+    <div class="msh-topbar__title">مونيتور ECG ومحطة OSCE</div>
+    <div class="msh-topbar__slot"><span id="quizBadge" class="quiz-badge hidden">وضع الاختبار</span></div>
+  </header>
+
+  <div class="ecg-monitor">
+    <section class="ecg-screen" aria-label="مخطط ECG مباشر">
+      <canvas class="ecg-canvas" id="ecgCanvas" aria-hidden="true"></canvas>
+    </section>
+
+    <div class="vitals-bar" role="region" aria-label="العلامات الحيوية">
+      <div class="vital"><span class="vital__label">HR</span><span class="vital__value" id="hrVal">--</span><span class="vital__unit">bpm</span></div>
+      <div class="vital"><span class="vital__label">SpO₂</span><span class="vital__value" id="spo2Val">--</span><span class="vital__unit">%</span></div>
+      <div class="vital"><span class="vital__label">BP</span><span class="vital__value" id="bpVal">--/--</span><span class="vital__unit">mmHg</span></div>
+      <div class="vital"><span class="vital__label">Rhythm</span><span class="vital__value" id="rhythmVal" style="font-size:1rem;min-width:160px">--</span></div>
+    </div>
+
+    <div class="controls-panel">
+      <div class="msh-label rhythm-select" style="margin-bottom:8px">
+        <label for="rhythmSelect" class="msh-label">اختر النظم القلبي</label>
+        <select id="rhythmSelect" class="msh-select"></select>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="msh-btn msh-btn--primary" id="beepToggle" aria-pressed="false">🔊 صوت QRS: مفعل</button>
+        <button class="msh-btn msh-btn--ghost" id="quizToggle">🎯 اختبار سريع</button>
+        <button class="msh-btn msh-btn--ghost" id="copyPearls">📋 نسخ pearls</button>
+      </div>
+    </div>
+
+    <div class="tabs msh-tabs" role="tablist">
+      <button class="msh-tab msh-tab--active" role="tab" data-tab="ecg" aria-selected="true">🫀 ECG Monitor</button>
+      <button class="msh-tab" role="tab" data-tab="pearls" aria-selected="false">💡 Pearls & Management</button>
+      <button class="msh-tab" role="tab" data-tab="osce" aria-selected="false">🏥 محطة OSCE</button>
+      <button class="msh-tab" role="tab" data-tab="quiz" aria-selected="false">🎯 Rapid Quiz</button>
+    </div>
+
+    <div class="msh-panel msh-panel--active" id="panel-ecg" role="tabpanel">
+      <div class="tab-panel">
+        <p style="color:var(--text-muted);text-align:center;padding:20px">المخطط المباشر أعلاه — اختر نظمًا من القائمة لبدء المحاكاة</p>
+      </div>
+    </div>
+
+    <div class="msh-panel" id="panel-pearls" role="tabpanel">
+      <div class="tab-panel">
+        <div class="pearls" id="pearlsContent">اختر نظمًا لعرض النقاط السريرية</div>
+      </div>
+    </div>
+
+    <div class="msh-panel" id="panel-osce" role="tabpanel">
+      <div class="tab-panel">
+        <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;justify-content:center;margin-bottom:16px">
+          <label class="msh-label" style="margin:0">المدة:</label>
+          <select id="osceDuration" class="msh-select" style="width:auto;min-width:140px">
+            <option value="300">5 دقائق</option>
+            <option value="420" selected>7 دقائق</option>
+            <option value="600">10 دقائق</option>
+          </select>
+          <button class="msh-btn msh-btn--primary" id="osceStart">▶️ ابدأ المحطة</button>
+          <button class="msh-btn msh-btn--ghost" id="osceReset" disabled>⏹️ إعادة تعيين</button>
+        </div>
+        <div class="timer-display" id="osceTimer" role="timer" aria-live="polite">07:00</div>
+        <div class="checklist" id="osceChecklist"></div>
+        <div style="margin-top:16px;text-align:center">
+          <button class="msh-btn msh-btn--primary" id="osceCopy">📋 نسخ التقرير لـ Obsidian</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="msh-panel" id="panel-quiz" role="tabpanel">
+      <div class="tab-panel quiz-ui">
+        <p style="color:var(--text-muted);margin-bottom:16px">حدد النظم المعروض أعلاه — الهوية مخفية في وضع الاختبار</p>
+        <div class="quiz-rhythm" id="quizRhythm">--</div>
+        <div class="quiz-stats">
+          <div class="quiz-stat"><span class="quiz-stat__val" id="quizScore">0</span><span class="quiz-stat__lbl">النتيجة</span></div>
+          <div class="quiz-stat"><span class="quiz-stat__val" id="quizStreak">0</span><span class="quiz-stat__lbl">السلسلة</span></div>
+          <div class="quiz-stat"><span class="quiz-stat__val" id="quizTotal">0</span><span class="quiz-stat__lbl">المجموع</span></div>
+        </div>
+        <div class="quiz-options" id="quizOptions"></div>
+        <button class="msh-btn msh-btn--ghost" id="quizNext" class="hidden" style="margin-top:16px">السؤال التالي →</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../shared.js"></script>
+  <script>
+    (() => {
+      'use strict';
+
+      // ── Rhythm Data ──────────────────────────────────────────────────────
+      const rhythms = {
+        nsr: { name: 'Normal Sinus Rhythm', ar: 'النظم الجيبي الطبيعي', rate: 72, spo2: 98, bp: '120/80', pearls: `P موجة موجبة في II، III، aVF
+PR interval 120-200ms، QRS <120ms
+انتظام R-R (تنوع <10%)
+الخط الأول: لا علاج مطلوب، مراقبة، البحث عن سبب إن كان عرضي`, quizOptions: ['NSR', 'AFib', 'SVT', 'STEMI'] },
+        afib: { name: 'Atrial Fibrillation', ar: 'الرجفان الأذيني', rate: 110, spo2: 95, bp: '130/85', pearls: `لا موجات P واضحة، خط أساس متموج (f-waves)
+R-R غير منتظم بشكل غير منتظم (Irregularly irregular)
+QRS ضيق عادة ما لم يكن BBB مصاحب
+الخط الأول: ضبط معدل (β-blocker/CCB) + مضاد تخثر حسب CHA₂DS₂-VASc`, quizOptions: ['AFib', 'AFlutter', 'MAT', 'NSR'] },
+        aflutter: { name: 'Atrial Flutter', ar: 'الرفرفة الأذينية', rate: 150, spo2: 96, bp: '125/80', pearls: `موجات منشار (Sawtooth) في II، III، aVF — معدل أذيني ~300
+استجابة بطينية غالباً 2:1 → HR ~150
+انتظام R-R (ما لم يكن block متغير)
+الخط الأول: ضبط معدل + مضاد تخثر + تفكير في ablation`, quizOptions: ['AFlutter', 'AFib', 'SVT', 'NSR'] },
+        vtach: { name: 'Ventricular Tachycardia', ar: 'تسرّع بطيني', rate: 180, spo2: 90, bp: '90/60', pearls: `QRS واسع ≥120ms، معدل 150-250
+انتظام نسبي، انحراف محوري (نوعي: شمال غرب أو جنوب شرق)
+AV dissociation (موجات P منفصلة) = تشخيصي
+الخط الأول: إن غير مستقر → Cardioversion فوري؛ إن مستقر → Amiodarone/Procainamide`, quizOptions: ['VTach', 'VFib', 'SVT+Aberrancy', 'NSR'] },
+        vfib: { name: 'Ventricular Fibrillation', ar: 'الرجفان البطيني', rate: 0, spo2: 0, bp: '0/0', pearls: `نشاط فوضوي، لا QRS مميزة، لا نبض
+أشكال: coarse → fine → asystole
+الخط الأول: CPR فوري + Defibrillation 200J biphasic + Epinephrine 1mg q3-5min + Amiodarone 300mg`, quizOptions: ['VFib', 'VTach', 'Asystole', 'PEA'] },
+        stemi: { name: 'STEMI (Anterior)', ar: 'STEMI أمامي', rate: 85, spo2: 94, bp: '110/70', pearls: `ارتفاع ST ≥1mm في ≥ قطبين متجاورين (V1-V4 أمامي)
+موجات Q مرضية تظهر لاحقاً، T مقلوبة
+Mutual ST depression في القطبين المعاكسين
+الخط الأول: PCI خلال 90 دقيقة أو Fibrinolysis خلال 30 دقيقة + ASA + P2Y12 + مضاد تخثر`, quizOptions: ['STEMI', 'NSTEMI', 'Pericarditis', 'Early Repol'] },
+        svt: { name: 'SVT (AVNRT)', ar: 'SVT (AVNRT)', rate: 170, spo2: 97, bp: '115/75', pearls: `QRS ضيق، معدل 150-250، بداية/نهاية فجائية
+موجات P مخفية أو retrograde (قصيرة RP)
+استجابة لمناورات vaga (Valsalva، carotid massage)
+الخط الأول: مناورات عصبية مبهمية → Adenosine 6mg → 12mg إن فشل`, quizOptions: ['SVT', 'AFib', 'AFlutter', 'VTach'] },
+        avb3: { name: '3rd-Degree AV Block', ar: 'حجب أذيني بطيني من الدرجة الثالثة', rate: 40, spo2: 96, bp: '95/65', pearls: `AV dissociation كاملة: الأذينات والبطينات تنشطان مستقلاً
+معدل أذيني > بطيني، لا علاقة بين P و QRS
+QRS ضيق (junctional escape) أو واسع (ventricular escape)
+الخط الأول: Atropine 0.5mg → إن فشل → Transcutaneous pacing → Permanent pacemaker`, quizOptions: ['3rd AV Block', '2nd Mobitz II', 'High-grade AVB', 'VTach'] },
+      };
+
+      // ── State ────────────────────────────────────────────────────────────
+      const store = MSH.store('msh_ecg');
+      let currentRhythm = store.get('rhythm', 'nsr');
+      let beepEnabled = store.get('beep', true);
+      let quizMode = false;
+      let quizScore = 0, quizStreak = 0, quizTotal = 0;
+      let quizCurrent = null;
+      let quizAnswered = false;
+
+      // OSCE State
+      let osceTimer = null, osceEnd = 0, osceDuration = 420, osceRunning = false, osceWarned = false;
+
+      // ── ECG Drawing ──────────────────────────────────────────────────────
+      const ecgCanvas = document.getElementById('ecgCanvas');
+      const ecgCtx = ecgCanvas.getContext('2d');
+
+      // Generate waveform points for each rhythm
+      function generateWaveform(rhythmKey, width, height) {
+        const cx = width / 2, cy = height / 2;
+        const pts = [];
+        const rhythm = rhythms[rhythmKey];
+        const sweepSpeed = 25; // mm/s equivalent in px per frame
+        const time = Date.now() / 1000;
+
+        // Base parameters per rhythm
+        let hr = rhythm.rate;
+        let rrInterval = 60000 / hr; // ms
+
+        // Generate 10 seconds of waveform
+        const duration = 10000;
+        const sampleRate = 500; // Hz
+        const samples = Math.floor(duration * sampleRate / 1000);
+
+        for (let i = 0; i <= samples; i++) {
+          const t = i * 1000 / sampleRate; // ms
+          const phase = (t % rrInterval) / rrInterval;
+          let v = 0;
+
+          switch (rhythmKey) {
+            case 'nsr':
+              v = nsrWave(phase);
+              break;
+            case 'afib':
+              v = afibWave(phase, t);
+              break;
+            case 'aflutter':
+              v = aflutterWave(phase);
+              break;
+            case 'vtach':
+              v = vtachWave(phase);
+              break;
+            case 'vfib':
+              v = vfibWave(t);
+              break;
+            case 'stemi':
+              v = stemiWave(phase);
+              break;
+            case 'svt':
+              v = svtWave(phase);
+              break;
+            case 'avb3':
+              v = avb3Wave(phase);
+              break;
+          }
+          pts.push(v);
+        }
+        return pts;
+      }
+
+      function nsrWave(phase) {
+        // P wave at ~0.12, QRS at ~0.35, T at ~0.6 of RR
+        if (phase < 0.1) return Math.sin(phase * Math.PI / 0.1) * 0.15; // P
+        if (phase >= 0.1 && phase < 0.15) return 0; // PR
+        if (phase >= 0.15 && phase < 0.18) return -Math.sin((phase-0.15)*Math.PI/0.03) * 0.3; // Q
+        if (phase >= 0.18 && phase < 0.22) return Math.sin((phase-0.18)*Math.PI/0.04) * 1.5; // R
+        if (phase >= 0.22 && phase < 0.25) return -Math.sin((phase-0.22)*Math.PI/0.03) * 0.5; // S
+        if (phase >= 0.25 && phase < 0.35) return 0; // ST
+        if (phase >= 0.35 && phase < 0.45) return Math.sin((phase-0.35)*Math.PI/0.1) * 0.25; // T
+        return 0;
+      }
+
+      function afibWave(phase, t) {
+        // Irregular RR, no P waves, fibrillatory baseline
+        const jitter = Math.sin(t * 12) * 0.05 + Math.sin(t * 7.3) * 0.03;
+        const rrVar = 0.7 + Math.sin(t * 0.17) * 0.3; // Variable RR
+        const adjPhase = (phase * rrVar) % 1;
+        if (adjPhase < 0.15) return -Math.sin(adjPhase * Math.PI / 0.15) * 1.2; // QRS
+        if (adjPhase < 0.25) return Math.sin((adjPhase-0.15)*Math.PI/0.1) * 0.2; // T
+        return jitter;
+      }
+
+      function aflutterWave(phase) {
+        // Sawtooth atrial activity ~300/min, 2:1 block -> ventricular ~150
+        const atrial = Math.sin(phase * Math.PI * 4) * 0.15; // 4 flutter waves per RR
+        if (phase < 0.15) return -Math.sin(phase * Math.PI / 0.15) * 1.2 + atrial;
+        if (phase < 0.25) return Math.sin((phase-0.15)*Math.PI/0.1) * 0.2 + atrial;
+        return atrial;
+      }
+
+      function vtachWave(phase) {
+        // Wide QRS, no clear P
+        if (phase < 0.2) return -Math.sin(phase * Math.PI / 0.2) * 1.8; // Wide QRS
+        if (phase < 0.35) return Math.sin((phase-0.2)*Math.PI/0.15) * 0.3; // T
+        return 0;
+      }
+
+      function vfibWave(t) {
+        // Chaotic
+        return (Math.sin(t * 40) * 0.5 + Math.sin(t * 23) * 0.3 + Math.sin(t * 11) * 0.2) *
+               (0.5 + Math.sin(t * 0.5) * 0.5);
+      }
+
+      function stemiWave(phase) {
+        // NSR with ST elevation
+        let v = nsrWave(phase);
+        if (phase >= 0.25 && phase < 0.35) v += 0.4; // ST elevation
+        return v;
+      }
+
+      function svtWave(phase) {
+        // Narrow complex, fast, regular
+        if (phase < 0.1) return -Math.sin(phase * Math.PI / 0.1) * 1.2; // QRS
+        if (phase < 0.2) return Math.sin((phase-0.1)*Math.PI/0.1) * 0.2; // T
+        return 0;
+      }
+
+      function avb3Wave(phase) {
+        // Atrial rate ~80, ventricular ~40 (independent)
+        const atrialPhase = (phase * 2) % 1; // Atrial twice as fast
+        let v = 0;
+        // Atrial P waves
+        if (atrialPhase < 0.1) v += Math.sin(atrialPhase * Math.PI / 0.1) * 0.15;
+        // Ventricular escape (wide, slow)
+        if (phase < 0.25) v += -Math.sin(phase * Math.PI / 0.25) * 1.5;
+        if (phase >= 0.25 && phase < 0.4) v += Math.sin((phase-0.25)*Math.PI/0.15) * 0.25;
+        return v;
+      }
+
+      let waveformPts = [];
+      let drawOffset = 0;
+
+      function rebuildWaveform() {
+        const r = Math.min(window.devicePixelRatio || 1, 1.5);
+        const rect = ecgCanvas.getBoundingClientRect();
+        waveformPts = generateWaveform(currentRhythm, rect.width * r, rect.height * r);
+      }
+
+      MSH.canvas(ecgCanvas, (ctx) => {
+        const r = Math.min(window.devicePixelRatio || 1, 1.5);
+        const w = ecgCanvas.width, h = ecgCanvas.height;
+        const cy = h / 2;
+        const gain = h * 0.35;
+
+        // Clear with dark background
+        ctx.fillStyle = '#05100a';
+        ctx.fillRect(0, 0, w, h);
+
+        // Grid lines (subtle)
+        ctx.strokeStyle = 'rgba(52,211,153,0.04)';
+        ctx.lineWidth = 1;
+        const gridSize = 40 * r;
+        for (let x = 0; x < w; x += gridSize) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+        }
+        for (let y = 0; y < h; y += gridSize) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+        }
+        // Major grid (every 5mm = 200px at 25mm/s)
+        ctx.strokeStyle = 'rgba(52,211,153,0.08)';
+        for (let x = 0; x < w; x += gridSize * 5) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+        }
+        for (let y = 0; y < h; y += gridSize * 5) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+        }
+
+        // Draw waveform
+        if (waveformPts.length === 0) rebuildWaveform();
+
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 2 * r;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.shadowColor = '#34d399';
+        ctx.shadowBlur = 6 * r;
+
+        const step = w / (waveformPts.length - 1);
+        ctx.beginPath();
+        ctx.moveTo(0, cy - waveformPts[0] * gain);
+        for (let i = 1; i < waveformPts.length; i++) {
+          const x = i * step;
+          const y = cy - waveformPts[i] * gain;
+          ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        // Sweep marker
+        drawOffset = (drawOffset + 2 * r) % w;
+        ctx.strokeStyle = 'rgba(52,211,153,0.4)';
+        ctx.lineWidth = 1 * r;
+        ctx.setLineDash([10 * r, 10 * r]);
+        ctx.beginPath();
+        ctx.moveTo(drawOffset, 0);
+        ctx.lineTo(drawOffset, h);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // QRS detection for beep (simplified: peak detection on R wave)
+        if (beepEnabled && rhythmNeedsBeep(currentRhythm)) {
+          const now = Date.now();
+          if (!window._lastBeep || now - window._lastBeep > 60000 / rhythms[currentRhythm].rate * 0.9) {
+            const recentPeak = detectPeak();
+            if (recentPeak) {
+              window._lastBeep = now;
+              MSH.audio.beep(880, 0.06, 'sine', 0.1);
+            }
+          }
+        }
+      });
+
+      function rhythmNeedsBeep(key) {
+        return ['nsr', 'aflutter', 'vtach', 'stemi', 'svt', 'avb3'].includes(key);
+      }
+
+      function detectPeak() {
+        // Simple peak detection on the last drawn segment
+        const r = Math.min(window.devicePixelRatio || 1, 1.5);
+        const w = ecgCanvas.width;
+        const step = w / (waveformPts.length - 1);
+        const sweepIdx = Math.floor(drawOffset / step);
+        if (sweepIdx < 2 || sweepIdx >= waveformPts.length - 2) return false;
+        const curr = waveformPts[sweepIdx];
+        const prev = waveformPts[sweepIdx - 1];
+        const next = waveformPts[sweepIdx + 1];
+        return curr > prev && curr > next && curr > 0.8; // R wave threshold
+      }
+
+      // ── UI Updates ──────────────────────────────────────────────────────
+      const select = document.getElementById('rhythmSelect');
+      const hrVal = document.getElementById('hrVal');
+      const spo2Val = document.getElementById('spo2Val');
+      const bpVal = document.getElementById('bpVal');
+      const rhythmVal = document.getElementById('rhythmVal');
+      const pearlsContent = document.getElementById('pearlsContent');
+      const beepToggle = document.getElementById('beepToggle');
+      const quizToggle = document.getElementById('quizToggle');
+      const copyPearls = document.getElementById('copyPearls');
+      const quizBadge = document.getElementById('quizBadge');
+
+      Object.entries(rhythms).forEach(([key, r]) => {
+        const opt = document.createElement('option');
+        opt.value = key;
+        opt.textContent = `${r.ar} (${r.name})`;
+        select.appendChild(opt);
+      });
+      select.value = currentRhythm;
+
+      function updateVitals() {
+        const r = rhythms[currentRhythm];
+        hrVal.textContent = r.rate;
+        spo2Val.textContent = r.spo2;
+        bpVal.textContent = r.bp;
+        rhythmVal.textContent = quizMode ? '؟؟؟' : r.ar;
+        pearlsContent.textContent = r.pearls;
+      }
+
+      function updateBeepBtn() {
+        beepToggle.textContent = beepEnabled ? '🔊 صوت QRS: مفعل' : '🔇 صوت QRS: معطل';
+        beepToggle.setAttribute('aria-pressed', beepEnabled);
+        beepToggle.className = beepEnabled ? 'msh-btn msh-btn--primary' : 'msh-btn msh-btn--ghost';
+      }
+
+      function updateQuizUI() {
+        quizBadge.classList.toggle('hidden', !quizMode);
+        quizToggle.textContent = quizMode ? '❌ خروج من الاختبار' : '🎯 اختبار سريع';
+        document.getElementById('panel-quiz').classList.toggle('hidden', !quizMode);
+        if (quizMode) startQuizQuestion();
+      }
+
+      // ── Quiz Logic ──────────────────────────────────────────────────────
+      const quizRhythmEl = document.getElementById('quizRhythm');
+      const quizScoreEl = document.getElementById('quizScore');
+      const quizStreakEl = document.getElementById('quizStreak');
+      const quizTotalEl = document.getElementById('quizTotal');
+      const quizOptionsEl = document.getElementById('quizOptions');
+      const quizNextBtn = document.getElementById('quizNext');
+
+      function startQuizQuestion() {
+        const keys = Object.keys(rhythms);
+        quizCurrent = keys[Math.floor(Math.random() * keys.length)];
+        quizAnswered = false;
+        quizRhythmEl.textContent = rhythms[quizCurrent].ar;
+        quizOptionsEl.innerHTML = '';
+        quizNextBtn.classList.add('hidden');
+
+        // Shuffle options
+        const opts = [...rhythms[quizCurrent].quizOptions].sort(() => Math.random() - 0.5);
+        opts.forEach(opt => {
+          const btn = document.createElement('button');
+          btn.className = 'quiz-btn';
+          btn.textContent = opt;
+          btn.onclick = () => answerQuiz(opt, btn);
+          quizOptionsEl.appendChild(btn);
+        });
+      }
+
+      function answerQuiz(choice, btn) {
+        if (quizAnswered) return;
+        quizAnswered = true;
+        quizTotal++;
+        const correct = choice === rhythms[quizCurrent].quizOptions[0];
+        if (correct) {
+          quizScore++; quizStreak++;
+          btn.classList.add('quiz-btn--correct');
+          MSH.audio.chime();
+        } else {
+          quizStreak = 0;
+          btn.classList.add('quiz-btn--wrong');
+          MSH.audio.buzzer();
+          // Show correct
+          quizOptionsEl.querySelectorAll('.quiz-btn').forEach(b => {
+            if (b.textContent === rhythms[quizCurrent].quizOptions[0]) b.classList.add('quiz-btn--correct');
+          });
+        }
+        quizScoreEl.textContent = quizScore;
+        quizStreakEl.textContent = quizStreak;
+        quizTotalEl.textContent = quizTotal;
+        quizNextBtn.classList.remove('hidden');
+      }
+
+      quizNextBtn.onclick = startQuizQuestion;
+
+      // ── OSCE Timer ──────────────────────────────────────────────────────
+      const osceTimerEl = document.getElementById('osceTimer');
+      const osceStart = document.getElementById('osceStart');
+      const osceReset = document.getElementById('osceReset');
+      const osceDurationSel = document.getElementById('osceDuration');
+      const osceChecklist = document.getElementById('osceChecklist');
+      const osceCopy = document.getElementById('osceCopy');
+
+      const checklistItems = [
+        'History (السيرة المرضية)', 'Inspection (الفحص بالنظر)',
+        'Palpation (اللمس)', 'Percussion (القرع)',
+        'Auscultation (الاستماع)', 'Red Flags (العلامات الحمراء)',
+        'Summary & Plan (الملخص والخطة)'
+      ];
+
+      function renderChecklist() {
+        osceChecklist.innerHTML = '';
+        const saved = store.get('osce_checklist', {});
+        checklistItems.forEach((item, i) => {
+          const div = document.createElement('div');
+          div.className = 'checklist-item';
+          const checked = saved[i] ? 'checked' : '';
+          div.innerHTML = `<input type="checkbox" id="osce_${i}" ${checked}><label for="osce_${i}">${item}</label>`;
+          div.querySelector('input').onchange = () => {
+            saved[i] = div.querySelector('input').checked;
+            store.set('osce_checklist', saved);
+          };
+          osceChecklist.appendChild(div);
+        });
+      }
+
+      function formatTime(sec) {
+        const m = Math.floor(sec / 60).toString().padStart(2, '0');
+        const s = (sec % 60).toString().padStart(2, '0');
+        return `${m}:${s}`;
+      }
+
+      function updateOsceTimer() {
+        const rem = Math.max(0, Math.ceil((osceEnd - Date.now()) / 1000));
+        osceTimerEl.textContent = formatTime(rem);
+        osceTimerEl.className = 'timer-display';
+        if (rem <= 60 && rem > 0) {
+          osceTimerEl.classList.add('timer-display--warn');
+          if (!osceWarned && rem === 60) { MSH.audio.chime(); osceWarned = true; }
+        } else if (rem === 0) {
+          osceTimerEl.classList.add('timer-display--danger');
+          if (osceRunning) { MSH.audio.buzzer(); stopOsce(); }
+        } else {
+          osceTimerEl.classList.remove('timer-display--warn', 'timer-display--danger');
+          osceWarned = false;
+        }
+        if (rem > 0) return;
+        stopOsce();
+      }
+
+      function startOsce() {
+        osceDuration = parseInt(osceDurationSel.value);
+        osceEnd = Date.now() + osceDuration * 1000;
+        osceRunning = true;
+        osceWarned = false;
+        osceStart.disabled = true;
+        osceReset.disabled = false;
+        osceDurationSel.disabled = true;
+        osceTimerEl.textContent = formatTime(osceDuration);
+        osceTimer = setInterval(updateOsceTimer, 500);
+        MSH.audio.beep(660, 0.1, 'sine', 0.12);
+      }
+
+      function stopOsce() {
+        clearInterval(osceTimer);
+        osceRunning = false;
+        osceStart.disabled = false;
+        osceReset.disabled = false;
+        osceDurationSel.disabled = false;
+      }
+
+      function resetOsce() {
+        stopOsce();
+        osceTimerEl.textContent = formatTime(parseInt(osceDurationSel.value));
+        osceTimerEl.className = 'timer-display';
+        osceReset.disabled = true;
+        store.del('osce_checklist');
+        renderChecklist();
+      }
+
+      osceStart.onclick = startOsce;
+      osceReset.onclick = resetOsce;
+      osceDurationSel.onchange = () => { if (!osceRunning) { osceTimerEl.textContent = formatTime(parseInt(osceDurationSel.value)); } };
+
+      // Copy OSCE report
+      osceCopy.onclick = async () => {
+        const saved = store.get('osce_checklist', {});
+        const lines = ['# OSCE Station Report', '', `**Duration:** ${osceDuration / 60} min`, `**Date:** ${new Date().toLocaleString('ar-SA')}`, '', '## Checklist'];
+        checklistItems.forEach((item, i) => {
+          lines.push(`- [${saved[i] ? 'x' : ' '}] ${item}`);
+        });
+        lines.push('', '---', '*Generated by My Studio Hub — Clinical OSCE Monitor*');
+        await MSH.copy(lines.join('\n'));
+      };
+
+      // Copy pearls
+      copyPearls.onclick = async () => {
+        const r = rhythms[currentRhythm];
+        const md = `## ${r.ar} (${r.name})\n\n${r.pearls}\n\n---\n*My Studio Hub — Clinical ECG Monitor*`;
+        await MSH.copy(md);
+      };
+
+      // ── Event Listeners ─────────────────────────────────────────────────
+      select.onchange = () => {
+        currentRhythm = select.value;
+        store.set('rhythm', currentRhythm);
+        rebuildWaveform();
+        updateVitals();
+      };
+
+      beepToggle.onclick = () => {
+        beepEnabled = !beepEnabled;
+        store.set('beep', beepEnabled);
+        updateBeepBtn();
+      };
+
+      quizToggle.onclick = () => {
+        quizMode = !quizMode;
+        updateQuizUI();
+        if (!quizMode) {
+          quizScore = quizStreak = quizTotal = 0;
+          quizScoreEl.textContent = quizStreakEl.textContent = quizTotalEl.textContent = '0';
+        }
+        updateVitals();
+      };
+
+      // Tabs
+      document.querySelectorAll('.msh-tab').forEach(tab => {
+        tab.onclick = () => {
+          document.querySelectorAll('.msh-tab').forEach(t => {
+            t.classList.remove('msh-tab--active'); t.setAttribute('aria-selected', 'false');
+          });
+          document.querySelectorAll('.msh-panel').forEach(p => p.classList.remove('msh-panel--active'));
+          tab.classList.add('msh-tab--active'); tab.setAttribute('aria-selected', 'true');
+          document.getElementById('panel-' + tab.dataset.tab).classList.add('msh-panel--active');
+          if (tab.dataset.tab === 'osce') renderChecklist();
+        };
+      });
+
+      // ── Init ────────────────────────────────────────────────────────────
+      rebuildWaveform();
+      updateVitals();
+      updateBeepBtn();
+      renderChecklist();
+
+      // Rebuild on resize
+      window.addEventListener('resize', () => { rebuildWaveform(); });
+    })();
+  </script>
+</body>
+</html>

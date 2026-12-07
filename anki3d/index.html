@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>استوديو البطاقات ثلاثية الأبعاد</title>
+  <link rel="stylesheet" href="../shared.css">
+  <style>
+    .anki3d-app{display:grid;grid-template-rows:auto 1fr auto;min-height:100vh}
+    .anki3d-header{padding:16px 20px;background:rgba(17,24,39,0.8);border-bottom:1px solid var(--border);display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+    .deck-select{flex:1;min-width:180px;max-width:280px}
+    .search-box{flex:1;min-width:180px;max-width:300px}
+    .stats-bar{display:flex;gap:16px;padding:10px 20px;background:rgba(5,16,10,0.7);border-bottom:1px solid rgba(52,211,153,0.15);flex-wrap:wrap}
+    .stat{display:flex;align-items:center;gap:6px;font-size:.85rem}
+    .stat__val{font-family:"Cascadia Code",monospace;font-weight:700;color:var(--ok)}
+    .stat__lbl{color:var(--text-muted)}
+    .progress-wrap{flex:1;min-width:200px;height:6px;background:rgba(255,255,255,0.06);border-radius:3px;overflow:hidden;margin:auto 0}
+    .progress-bar{height:100%;background:linear-gradient(90deg,var(--accent),var(--ok));border-radius:3px;transition:width .4s cubic-bezier(.4,0,.2,1);width:0%}
+    .cards-stage{position:relative;display:flex;align-items:center;justify-content:center;min-height:420px;padding:20px;perspective:1000px}
+    .flip-card{width:100%;max-width:520px;height:360px;position:relative;transform-style:preserve-3d;transition:transform .6s cubic-bezier(.4,0,.2,1);cursor:pointer;touch-action:none}
+    .flip-card.flipped{transform:rotateY(180deg)}
+    .flip-card__face{position:absolute;inset:0;backface-visibility:hidden;border-radius:var(--radius);background:var(--surface);border:1px solid var(--border);box-shadow:var(--shadow);display:flex;flex-direction:column;justify-content:center;align-items:center;padding:32px;text-align:center;overflow-y:auto}
+    .flip-card__face--back{transform:rotateY(180deg);background:linear-gradient(135deg,rgba(56,189,248,0.08),rgba(129,140,248,0.08));border-color:rgba(56,189,248,0.3)}
+    .card-content{font-size:1.2rem;line-height:1.7;color:var(--text);white-space:pre-wrap;max-width:100%}
+    .card-tag{display:inline-block;margin-top:12px;padding:4px 12px;background:rgba(56,189,248,0.15);border:1px solid rgba(56,189,248,0.25);border-radius:999px;font-size:.7rem;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.05em}
+    .hint-bar{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);display:flex;gap:12px;font-size:.7rem;color:var(--text-muted);opacity:.7}
+    .hint-bar kbd{background:rgba(255,255,255,0.06);border:1px solid var(--border);border-radius:4px;padding:2px 8px;font-family:inherit;font-size:.65rem}
+    .nav-btns{display:flex;gap:12px;justify-content:center;padding:16px 20px;flex-wrap:wrap}
+    .nav-btn{display:flex;align-items:center;gap:8px;padding:12px 24px;border-radius:var(--radius-sm);font-weight:600;font-size:.9rem;border:none;cursor:pointer;transition:var(--transition);min-width:160px;justify-content:center}
+    .nav-btn--know{background:linear-gradient(135deg,var(--ok),#10b981);color:#05100a}
+    .nav-btn--know:hover{filter:brightness(1.1);transform:translateY(-2px);box-shadow:0 8px 24px rgba(52,211,153,0.3)}
+    .nav-btn--again{background:rgba(248,113,113,0.18);color:var(--danger);border:1px solid rgba(248,113,113,0.3)}
+    .nav-btn--again:hover{background:rgba(248,113,113,0.3);transform:translateY(-2px)}
+    .nav-btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+    .editor-panel{display:none;padding:20px;background:rgba(17,24,39,0.6);border-top:1px solid var(--border)}
+    .editor-panel.active{display:block;animation:fadeIn .2s ease}
+    .editor-grid{display:grid;gap:16px;max-width:720px;margin:0 auto}
+    .editor-actions{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:8px}
+    .bulk-area{min-height:160px;font-family:"Cascadia Code",monospace;font-size:.85rem}
+    .tabs.msh-tabs{margin:0 auto 16px;max-width:480px}
+    .deck-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;background:rgba(255,255,255,0.04);border:1px solid var(--border);border-radius:999px;font-size:.7rem;font-weight:600;color:var(--text-muted);cursor:pointer;transition:var(--transition)}
+    .deck-chip:hover{border-color:var(--accent);color:var(--accent)}
+    .deck-chip.active{background:rgba(56,189,248,0.15);border-color:var(--accent);color:var(--accent)}
+    .deck-chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:12px 0}
+    .import-result{font-size:.8rem;color:var(--text-muted);text-align:center;margin-top:8px}
+    .tilt-card{transform-style:preserve-3d;transition:transform .15s ease-out}
+    .confetti{position:fixed;pointer-events:none;z-index:1000;font-size:1.5rem;animation:confettiFall 1.2s ease-out forwards}
+    @keyframes confettiFall{to{transform:translateY(100vh) rotate(720deg);opacity:0}}
+    @media (max-width:480px){
+      .flip-card{height:300px}
+      .card-content{font-size:1rem}
+      .nav-btn{min-width:120px;padding:10px 16px}
+      .stats-bar{gap:8px}
+      .anki3d-header{gap:8px}
+    }
+    @media (prefers-reduced-motion:reduce){
+      .flip-card{transition:none}
+      .tilt-card{transition:none}
+      .confetti{animation:none;display:none}
+    }
+  </style>
+</head>
+<body>
+  <header class="msh-topbar">
+    <a class="msh-topbar__home" href="../index.html">← الرئيسية</a>
+    <div class="msh-topbar__title">استوديو البطاقات ثلاثية الأبعاد</div>
+  </header>
+
+  <div class="anki3d-app">
+    <div class="anki3d-header">
+      <div class="msh-label deck-select" style="margin:0">
+        <label for="deckSelect" class="msh-label">المجموعة</label>
+        <select id="deckSelect" class="msh-select"></select>
+      </div>
+      <div class="msh-label search-box" style="margin:0">
+        <label for="searchInput" class="msh-label">بحث</label>
+        <input type="text" id="searchInput" class="msh-input" placeholder="بحث في البطاقات...">
+      </div>
+    </div>
+
+    <div class="stats-bar" role="status" aria-live="polite">
+      <div class="stat"><span class="stat__val" id="statTotal">0</span><span class="stat__lbl">بطاقة</span></div>
+      <div class="stat"><span class="stat__val" id="statKnown">0</span><span class="stat__lbl">معلومة</span></div>
+      <div class="stat"><span class="stat__val" id="statDue">0</span><span class="stat__lbl">للمراجعة</span></div>
+      <div class="progress-wrap" title="نسبة الإتقان"><div class="progress-bar" id="progressBar"></div></div>
+    </div>
+
+    <main class="cards-stage">
+      <div class="flip-card tilt-card" id="flipCard" role="button" tabindex="0" aria-label="بطاقة تعليمية — اضغط مسافة للقلب">
+        <div class="flip-card__face flip-card__face--front">
+          <div class="card-content" id="cardFront">اختر مجموعة للبدء</div>
+          <div class="card-tag" id="cardTagFront"></div>
+        </div>
+        <div class="flip-card__face flip-card__face--back">
+          <div class="card-content" id="cardBack">الوجه الخلفي</div>
+          <div class="card-tag" id="cardTagBack"></div>
+        </div>
+      </div>
+      <div class="hint-bar" aria-hidden="true">
+        <kbd>Space</kbd> قلب <kbd>←/→</kbd> تنقل <kbd>Swipe</kbd> سحب
+      </div>
+    </main>
+
+    <div class="nav-btns">
+      <button class="nav-btn nav-btn--again" id="btnAgain" disabled aria-label="راجعها تاني 🔁">🔁 راجعها تاني</button>
+      <button class="nav-btn nav-btn--know" id="btnKnow" disabled aria-label="عرفتها ✅">✅ عرفتها</button>
+    </div>
+
+    <div class="editor-panel" id="editorPanel" role="region" aria-label="محرر البطاقات">
+      <div class="msh-tabs tabs" role="tablist">
+        <button class="msh-tab msh-tab--active" role="tab" data-tab="create" aria-selected="true">➕ إضافة بطاقة</button>
+        <button class="msh-tab" role="tab" data-tab="bulk" aria-selected="false">📥 استيراد جماعي</button>
+        <button class="msh-tab" role="tab" data-tab="manage" aria-selected="false">⚙️ إدارة</button>
+      </div>
+
+      <div class="msh-panel msh-panel--active" id="panel-create" role="tabpanel">
+        <div class="editor-grid">
+          <div class="msh-label"><label for="inpFront" class="msh-label">الوجه الأمامي (السؤال)</label><textarea id="inpFront" class="msh-input" rows="3" placeholder="مثال: ما هو علاج الرجفان البطيني؟"></textarea></div>
+          <div class="msh-label"><label for="inpBack" class="msh-label">الوجه الخلفي (الإجابة)</label><textarea id="inpBack" class="msh-input" rows="4" placeholder="مثال: CPR فوري + Defibrillation 200J biphasic + Epinephrine 1mg q3-5min + Amiodarone 300mg"></textarea></div>
+          <div class="msh-label"><label for="inpDeck" class="msh-label">المجموعة / الوسم</label><input type="text" id="inpDeck" class="msh-input" placeholder="مثال: طب طوارئ :: ACLS" value="طب :: ACLS"></div>
+        </div>
+        <div class="editor-actions">
+          <button class="msh-btn msh-btn--primary" id="btnAddCard">➕ إضافة بطاقة</button>
+          <button class="msh-btn msh-btn--ghost" id="btnClearForm">مسح</button>
+        </div>
+      </div>
+
+      <div class="msh-panel" id="panel-bulk" role="tabpanel">
+        <div class="editor-grid">
+          <div class="msh-label"><label class="msh-label">صيغة: <code class="msh-mono">الوجه الأمامي :: الوجه الخلفي</code> لكل سطر — الوسم اختياري في نهاية السطر بعد <code class="msh-mono">@@</code></label></div>
+          <div class="msh-label"><label for="bulkInput" class="msh-label">الصق البطاقات هنا</label><textarea id="bulkInput" class="msh-input bulk-area" placeholder="ما هو علاج VF؟ :: CPR + Defib 200J + Epi 1mg + Amiodarone 300mg @@ طب :: ACLS
+موجات P في NSR؟ :: موجبة في II، III، aVF @@ طب :: قلب
+..."></textarea></div>
+          <div class="msh-label"><label for="bulkDeck" class="msh-label">المجموعة الافتراضية (إن لم يحدد في السطر)</label><input type="text" id="bulkDeck" class="msh-input" placeholder="طب :: عام" value="طب :: ACLS"></div>
+        </div>
+        <div class="editor-actions">
+          <button class="msh-btn msh-btn--primary" id="btnImportBulk">📥 استيراد</button>
+          <button class="msh-btn msh-btn--ghost" id="btnClearBulk">مسح</button>
+        </div>
+        <div class="import-result" id="importResult"></div>
+      </div>
+
+      <div class="msh-panel" id="panel-manage" role="tabpanel">
+        <div class="editor-grid">
+          <div class="msh-label"><label for="exportDeck" class="msh-label">اختر مجموعة للتصدير</label><select id="exportDeck" class="msh-select"></select></div>
+          <div class="msh-divider"></div>
+          <div class="editor-actions">
+            <button class="msh-btn msh-btn--primary" id="btnExportTSV">📤 تصدير لـ Anki (.tsv)</button>
+            <button class="msh-btn msh-btn--ghost" id="btnDownloadJSON">💾 نسخة احتياطية JSON</button>
+            <button class="msh-btn msh-btn--danger" id="btnClearAll" style="margin-right:auto">🗑️ مسح الكل</button>
+          </div>
+          <p style="font-size:.8rem;color:var(--text-muted);text-align:center;margin-top:12px">ملف TSV بعمودين: Front، Back، Tags — جاهز للاستيراد المباشر في Anki Desktop (File → Import)</p>
+        </div>
+      </div>
+    </div>
+
+    <button class="msh-btn msh-btn--ghost" id="toggleEditor" style="margin:16px auto;display:block" aria-expanded="false" aria-controls="editorPanel">⚙️ محرر البطاقات</button>
+  </div>
+
+  <script src="../shared.js"></script>
+  <script>
+  (() => {
+    'use strict';
+
+    // ── Sample Cards (6 ACLS High-Yield) ────────────────────────────────────
+    const SAMPLE_CARDS = [
+      { front: 'ما هو علاج الرجفان البطيني (VF)؟', back: 'CPR فوري + Defibrillation 200J biphasic + Epinephrine 1mg كل 3-5 دقيقة + Amiodarone 300mg IV', deck: 'طب :: ACLS' },
+      { front: 'جرعة الأتروبين في براديكارديا غير المستقرة؟', back: '0.5 ملغ IV كل 3-5 دقائق، حد أقصى 3 ملغ (إجمالي 0.04 ملغ/كغ)', deck: 'طب :: ACLS' },
+      { front: 'خوارزمية التسرع القلبي فوق البطيني المستقر؟', back: 'Vagal maneuvers → Adenosine 6mg rapid IV → 12mg → 12mg → Expert consultation / بطاقة', deck: 'طب :: ACLS' },
+      { front: 'جرعة الأميودارون في VF/VT غير المستقرة؟', back: '300mg IV push، ثم 150mg خلال 10 دقائق، ثم تسريب 1mg/dc (حد أقصى 2.2g/24h)', deck: 'طب :: ACLS' },
+      { front: 'مؤشرات جهاز تنظيم ضربات القلب المؤقت (TCP)؟', back: 'براديكارديا عرضية لا تستجيب للأتروبين، كتلة AV درجة 2/3، asistole مع سبب قابل للعكس', deck: 'طب :: ACLS' },
+      { front: 'متى يُعطى ماغنسيوم في ACLS؟', back: 'Torsades de Pointes: 1-2g IV خلال 1-2 دقيقة (يكرر إلى 2g)، ثم تسريب 0.5-1g/h', deck: 'طب :: ACLS' },
+    ];
+
+    // ── State ──────────────────────────────────────────────────────────────────
+    const store = MSH.store('msh_anki3d');
+    let cards = store.get('cards', []);
+    let decks = store.get('decks', ['طب :: عالي العائد']);
+    let currentDeck = store.get('currentDeck', 'طب :: ACLS');
+    let filteredCards = [];
+    let currentIndex = 0;
+    let mastery = store.get('mastery', {}); // cardId -> {known: count, total: count}
+
+    // ── DOM ────────────────────────────────────────────────────────────────────
+    const flipCard = document.getElementById('flipCard');
+    const cardFront = document.getElementById('cardFront');
+    const cardBack = document.getElementById('cardBack');
+    const cardTagFront = document.getElementById('cardTagFront');
+    const cardTagBack = document.getElementById('cardTagBack');
+    const deckSelect = document.getElementById('deckSelect');
+    const searchInput = document.getElementById('searchInput');
+    const btnAgain = document.getElementById('btnAgain');
+    const btnKnow = document.getElementById('btnKnow');
+    const statTotal = document.getElementById('statTotal');
+    const statKnown = document.getElementById('statKnown');
+    const statDue = document.getElementById('statDue');
+    const progressBar = document.getElementById('progressBar');
+    const toggleEditor = document.getElementById('toggleEditor');
+    const editorPanel = document.getElementById('editorPanel');
+    const importResult = document.getElementById('importResult');
+    const exportDeck = document.getElementById('exportDeck');
+
+    // ── Init: Seed Samples if Empty ────────────────────────────────────────────
+    if (cards.length === 0) {
+      cards = SAMPLE_CARDS.map((c, i) => ({ ...c, id: 'sample_' + i, created: Date.now() - i * 1000 }));
+      store.set('cards', cards);
+      decks = [...new Set(cards.map(c => c.deck))];
+      store.set('decks', decks);
+    }
+    // Ensure mastery exists for all cards
+    cards.forEach(c => { if (!mastery[c.id]) mastery[c.id] = { known: 0, total: 0 }; });
+    store.set('mastery', mastery);
+
+    // ── Helpers ────────────────────────────────────────────────────────────────
+    function saveAll() {
+      store.set('cards', cards);
+      store.set('decks', decks);
+      store.set('mastery', mastery);
+      store.set('currentDeck', currentDeck);
+    }
+
+    function renderDeckOptions() {
+      deckSelect.innerHTML = '';
+      exportDeck.innerHTML = '';
+      decks.forEach(d => {
+        const opt1 = document.createElement('option'); opt1.value = d; opt1.textContent = d; if (d === currentDeck) opt1.selected = true; deckSelect.appendChild(opt1);
+        const opt2 = document.createElement('option'); opt2.value = d; opt2.textContent = d; if (d === currentDeck) opt2.selected = true; exportDeck.appendChild(opt2);
+      });
+    }
+
+    function filterCards() {
+      const q = searchInput.value.trim().toLowerCase();
+      filteredCards = cards.filter(c => c.deck === currentDeck && (c.front.toLowerCase().includes(q) || c.back.toLowerCase().includes(q)));
+      currentIndex = 0;
+      renderCard();
+      updateStats();
+    }
+
+    function getCard() {
+      return filteredCards[currentIndex] || null;
+    }
+
+    function renderCard() {
+      const card = getCard();
+      if (!card) {
+        cardFront.textContent = 'لا توجد بطاقات في هذه المجموعة';
+        cardBack.textContent = 'أضف بطاقات من المحرر';
+        cardTagFront.textContent = cardTagBack.textContent = '';
+        btnAgain.disabled = btnKnow.disabled = true;
+        flipCard.classList.remove('flipped');
+        return;
+      }
+      cardFront.textContent = card.front;
+      cardBack.textContent = card.back;
+      cardTagFront.textContent = cardTagBack.textContent = card.deck;
+      btnAgain.disabled = btnKnow.disabled = false;
+      flipCard.classList.remove('flipped');
+      updateStats();
+    }
+
+    function updateStats() {
+      const deckCards = cards.filter(c => c.deck === currentDeck);
+      const total = deckCards.length;
+      let known = 0, due = 0;
+      deckCards.forEach(c => {
+        const m = mastery[c.id] || { known: 0, total: 0 };
+        if (m.known > 0) known++;
+        if (m.total > 0 && m.known / m.total < 0.8) due++;
+      });
+      statTotal.textContent = total;
+      statKnown.textContent = known;
+      statDue.textContent = due;
+      const pct = total > 0 ? Math.round((known / total) * 100) : 0;
+      progressBar.style.width = pct + '%';
+    }
+
+    function flip() {
+      flipCard.classList.toggle('flipped');
+      MSH.audio.beep(flipCard.classList.contains('flipped') ? 880 : 660, 0.08, 'sine', 0.1);
+    }
+
+    function markKnown() {
+      const card = getCard();
+      if (!card) return;
+      const m = mastery[card.id] || { known: 0, total: 0 };
+      m.known = Math.min(m.known + 1, m.total + 1);
+      m.total++;
+      mastery[card.id] = m;
+      store.set('mastery', mastery);
+      nextCard();
+      MSH.audio.chime();
+      spawnConfetti('✨');
+    }
+
+    function markAgain() {
+      const card = getCard();
+      if (!card) return;
+      const m = mastery[card.id] || { known: 0, total: 0 };
+      m.total++;
+      mastery[card.id] = m;
+      store.set('mastery', mastery);
+      nextCard();
+      MSH.audio.beep(220, 0.2, 'square', 0.15);
+    }
+
+    function nextCard() {
+      if (filteredCards.length === 0) return;
+      currentIndex = (currentIndex + 1) % filteredCards.length;
+      renderCard();
+    }
+
+    function prevCard() {
+      if (filteredCards.length === 0) return;
+      currentIndex = (currentIndex - 1 + filteredCards.length) % filteredCards.length;
+      renderCard();
+    }
+
+    // ── 3D Tilt on Mouse/Touch ─────────────────────────────────────────────────
+    let tiltX = 0, tiltY = 0;
+    flipCard.addEventListener('mousemove', e => {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const rect = flipCard.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      tiltY = ((e.clientX - cx) / (rect.width / 2)) * 8;
+      tiltX = -((e.clientY - cy) / (rect.height / 2)) * 8;
+      if (!flipCard.classList.contains('flipped')) {
+        flipCard.style.transform = `perspective(1000px) rotateX(${tiltX}deg) rotateY(${tiltY}deg)`;
+      }
+    });
+    flipCard.addEventListener('mouseleave', () => {
+      if (!flipCard.classList.contains('flipped')) flipCard.style.transform = '';
+    });
+    flipCard.addEventListener('touchmove', e => {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const touch = e.touches[0];
+      const rect = flipCard.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      tiltY = ((touch.clientX - cx) / (rect.width / 2)) * 6;
+      tiltX = -((touch.clientY - cy) / (rect.height / 2)) * 6;
+      if (!flipCard.classList.contains('flipped')) {
+        flipCard.style.transform = `perspective(1000px) rotateX(${tiltX}deg) rotateY(${tiltY}deg)`;
+      }
+    }, { passive: true });
+    flipCard.addEventListener('touchend', () => {
+      if (!flipCard.classList.contains('flipped')) flipCard.style.transform = '';
+    });
+
+    // ── Confetti ───────────────────────────────────────────────────────────────
+    function spawnConfetti(emoji) {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      for (let i = 0; i < 12; i++) {
+        const el = document.createElement('div');
+        el.className = 'confetti';
+        el.textContent = emoji;
+        el.style.left = (50 + (Math.random() - 0.5) * 30) + '%';
+        el.style.top = '60%';
+        el.style.animationDelay = (Math.random() * 0.3) + 's';
+        document.body.appendChild(el);
+        setTimeout(() => el.remove(), 1500);
+      }
+    }
+
+    // ── Editor Tabs ────────────────────────────────────────────────────────────
+    document.querySelectorAll('#editorPanel .msh-tab').forEach(tab => {
+      tab.onclick = () => {
+        document.querySelectorAll('#editorPanel .msh-tab').forEach(t => { t.classList.remove('msh-tab--active'); t.setAttribute('aria-selected', 'false'); });
+        document.querySelectorAll('#editorPanel .msh-panel').forEach(p => p.classList.remove('msh-panel--active'));
+        tab.classList.add('msh-tab--active'); tab.setAttribute('aria-selected', 'true');
+        document.getElementById('panel-' + tab.dataset.tab).classList.add('msh-panel--active');
+      };
+    });
+
+    // ── Toggle Editor ──────────────────────────────────────────────────────────
+    toggleEditor.onclick = () => {
+      const expanded = toggleEditor.getAttribute('aria-expanded') === 'true';
+      toggleEditor.setAttribute('aria-expanded', !expanded);
+      editorPanel.classList.toggle('active');
+      toggleEditor.textContent = expanded ? '⚙️ محرر البطاقات' : '⚙️ إخفاء المحرر';
+    };
+
+    // ── Create Card ────────────────────────────────────────────────────────────
+    const inpFront = document.getElementById('inpFront');
+    const inpBack = document.getElementById('inpBack');
+    const inpDeck = document.getElementById('inpDeck');
+    const btnAddCard = document.getElementById('btnAddCard');
+    const btnClearForm = document.getElementById('btnClearForm');
+
+    btnAddCard.onclick = () => {
+      const front = inpFront.value.trim();
+      const back = inpBack.value.trim();
+      const deck = inpDeck.value.trim() || 'غير مصنف';
+      if (!front || !back) { MSH.toast('❌ املأ الوجهين'); return; }
+      const card = { id: 'card_' + Date.now(), front, back, deck, created: Date.now() };
+      cards.unshift(card);
+      mastery[card.id] = { known: 0, total: 0 };
+      if (!decks.includes(deck)) { decks.push(deck); store.set('decks', decks); renderDeckOptions(); }
+      saveAll();
+      filterCards();
+      inpFront.value = inpBack.value = '';
+      MSH.toast('✅ تمت إضافة البطاقة');
+    };
+
+    btnClearForm.onclick = () => { inpFront.value = inpBack.value = ''; };
+
+    // ── Bulk Import ────────────────────────────────────────────────────────────
+    const bulkInput = document.getElementById('bulkInput');
+    const bulkDeck = document.getElementById('bulkDeck');
+    const btnImportBulk = document.getElementById('btnImportBulk');
+    const btnClearBulk = document.getElementById('btnClearBulk');
+
+    btnImportBulk.onclick = () => {
+      const text = bulkInput.value.trim();
+      if (!text) { MSH.toast('❌ لا توجد بيانات'); return; }
+      const lines = text.split('\n').map(l => l.trim()).filter(l => l);
+      let added = 0, skipped = 0;
+      const defDeck = bulkDeck.value.trim() || 'غير مصنف';
+      lines.forEach(line => {
+        let front, back, deck = defDeck;
+        if (line.includes('@@')) {
+          const [main, tag] = line.split('@@').map(s => s.trim());
+          deck = tag || defDeck;
+          if (main.includes('::')) {
+            [front, back] = main.split('::').map(s => s.trim());
+          }
+        } else if (line.includes('::')) {
+          [front, back] = line.split('::').map(s => s.trim());
+        }
+        if (front && back) {
+          const card = { id: 'card_' + Date.now() + '_' + added, front, back, deck, created: Date.now() };
+          cards.unshift(card);
+          mastery[card.id] = { known: 0, total: 0 };
+          if (!decks.includes(deck)) decks.push(deck);
+          added++;
+        } else skipped++;
+      });
+      store.set('decks', decks);
+      saveAll();
+      renderDeckOptions();
+      filterCards();
+      importResult.textContent = `✅ تمت إضافة ${added} بطاقة${skipped ? `، تخطي ${skipped} سطر غير صالح` : ''}`;
+      MSH.toast(`✅ استيراد ${added} بطاقة`);
+    };
+
+    btnClearBulk.onclick = () => { bulkInput.value = ''; importResult.textContent = ''; };
+
+    // ── Export TSV for Anki ────────────────────────────────────────────────────
+    const btnExportTSV = document.getElementById('btnExportTSV');
+    const btnDownloadJSON = document.getElementById('btnDownloadJSON');
+    const btnClearAll = document.getElementById('btnClearAll');
+
+    btnExportTSV.onclick = () => {
+      const deck = exportDeck.value;
+      const deckCards = cards.filter(c => c.deck === deck);
+      if (deckCards.length === 0) { MSH.toast('❌ لا توجد بطاقات في هذه المجموعة'); return; }
+      const rows = ['Front\tBack\tTags'];
+      deckCards.forEach(c => {
+        const front = c.front.replace(/\t/g, ' ').replace(/\n/g, '<br>');
+        const back = c.back.replace(/\t/g, ' ').replace(/\n/g, '<br>');
+        rows.push(`${front}\t${back}\t${c.deck}`);
+      });
+      const tsv = rows.join('\n');
+      const blob = new Blob([tsv], { type: 'text/tab-separated-values;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `anki_${deck.replace(/[^a-zA-Z0-9؀-ۿ]+/g, '_')}_${Date.now()}.tsv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      MSH.toast(`✅ تم تصدير ${deckCards.length} بطاقة`);
+    };
+
+    btnDownloadJSON.onclick = () => {
+      const data = { cards, decks, mastery, exported: new Date().toISOString() };
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `anki3d_backup_${Date.now()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      MSH.toast('✅ نسخة احتياطية محفوظة');
+    };
+
+    btnClearAll.onclick = () => {
+      if (!confirm('مسح جميع البطاقات والمجموعات والإتقان؟ لا يمكن التراجع.')) return;
+      cards = []; decks = ['طب :: عالي العائد']; mastery = {}; currentDeck = 'طب :: عالي العائد';
+      store.clear();
+      store.set('decks', decks);
+      store.set('currentDeck', currentDeck);
+      renderDeckOptions();
+      filterCards();
+      MSH.toast('🗑️ تم مسح الكل');
+    };
+
+    // ── Event Listeners ────────────────────────────────────────────────────────
+    deckSelect.onchange = () => { currentDeck = deckSelect.value; store.set('currentDeck', currentDeck); filterCards(); };
+    searchInput.oninput = () => filterCards();
+    btnAgain.onclick = markAgain;
+    btnKnow.onclick = markKnown;
+
+    flipCard.onclick = e => {
+      if (e.target.closest('.nav-btn')) return;
+      flip();
+    };
+    flipCard.onkeydown = e => {
+      if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); flip(); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); markAgain(); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); markKnown(); }
+    };
+
+    // Swipe support
+    let touchStartX = 0;
+    flipCard.addEventListener('touchstart', e => { touchStartX = e.touches[0].clientX; }, { passive: true });
+    flipCard.addEventListener('touchend', e => {
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      if (Math.abs(dx) > 50) { dx > 0 ? markKnown() : markAgain(); }
+    });
+
+    // Visibility pause (handled by MSH.canvas but we also pause audio context)
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) MSH.audio.ctx().suspend?.();
+    });
+
+    // ── Init ───────────────────────────────────────────────────────────────────
+    renderDeckOptions();
+    filterCards();
+  })();
+  </script>
+</body>
+</html>

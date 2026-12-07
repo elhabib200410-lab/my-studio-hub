@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>DayDial — قرص اليوم</title>
+  <link rel="stylesheet" href="../shared.css">
+  <style>
+    .dial-wrap{position:relative;display:flex;flex-direction:column;align-items:center;gap:16px}
+    .dial-canvas{width:min(90vw,420px);height:min(90vw,420px);touch-action:none}
+    .dial-info{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
+    .dial-time{font-size:clamp(1.5rem,5vw,2.5rem);font-weight:700;font-family:"Cascadia Code",monospace;color:var(--accent)}
+    .dial-remaining{font-size:.85rem;color:var(--text-muted)}
+    .dial-activity{display:flex;align-items:center;gap:8px;padding:8px 16px;border-radius:999px;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.25);color:var(--accent);font-weight:600;font-size:.9rem;white-space:nowrap}
+    .dial-activity__dot{width:8px;height:8px;border-radius:50%;background:currentColor}
+    .panel{width:100%;max-width:420px}
+    .panel-tabs{margin-bottom:12px}
+    .blocks-list{display:flex;flex-direction:column;gap:8px;max-height:300px;overflow-y:auto;padding-right:4px}
+    .block-row{display:flex;align-items:center;gap:10px;padding:10px 12px;background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:var(--radius-sm);transition:var(--transition)}
+    .block-row:hover{border-color:rgba(56,189,248,0.3)}
+    .block-row__color{width:14px;height:14px;border-radius:3px;flex-shrink:0}
+    .block-row__info{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+    .block-row__name{font-weight:600;font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .block-row__time{font-size:.75rem;color:var(--text-muted);font-family:"Cascadia Code",monospace}
+    .block-row__actions{display:flex;gap:6px}
+    .block-row__btn{padding:6px 10px;font-size:.7rem;border-radius:var(--radius-sm)}
+    .form-row{display:flex;flex-direction:column;gap:12px}
+    .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .time-inputs{display:flex;align-items:center;gap:8px}
+    .time-inputs .msh-input{flex:1;max-width:80px}
+    .time-sep{color:var(--text-muted)}
+    .templates{display:flex;flex-wrap:wrap;gap:8px}
+    .template-btn{flex:1;min-width:120px;padding:10px 14px;border-radius:var(--radius-sm);border:1px solid var(--border);background:rgba(255,255,255,0.05);color:var(--text);font-weight:600;font-size:.85rem;cursor:pointer;transition:var(--transition)}
+    .template-btn:hover{border-color:var(--accent);background:rgba(56,189,248,0.1);color:var(--accent)}
+    .template-btn--active{background:rgba(56,189,248,0.18);border-color:var(--accent);color:var(--accent)}
+    .legend{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border)}
+    .legend-item{display:flex;align-items:center;gap:6px;font-size:.75rem;color:var(--text-muted)}
+    .legend-dot{width:10px;height:10px;border-radius:2px}
+    .msh-topbar__home{font-size:.85rem;padding:6px 12px}
+    @media (max-width:480px){
+      .form-grid{grid-template-columns:1fr}
+      .time-inputs .msh-input{max-width:none}
+      .template-btn{min-width:0;flex:1}
+    }
+  </style>
+</head>
+<body>
+  <header class="msh-topbar">
+    <a class="msh-topbar__home" href="../index.html">← الرئيسية</a>
+    <span class="msh-topbar__title">DayDial</span>
+  </header>
+
+  <main class="msh-container">
+    <div class="dial-wrap">
+      <canvas class="dial-canvas" id="dialCanvas" aria-label="قرص الوقت 24 ساعة"></canvas>
+      <div class="dial-info">
+        <div class="dial-time" id="dialTime">00:00:00</div>
+        <div class="dial-remaining" id="dialRemaining">باقي من اليوم: 24:00:00</div>
+        <div class="dial-activity" id="dialActivity" style="display:none">
+          <span class="dial-activity__dot" id="activityDot"></span>
+          <span id="activityLabel">—</span>
+          <span id="activityNext" style="margin-right:auto;color:var(--text-muted);font-size:.75rem"></span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="msh-tabs panel-tabs" role="tablist">
+          <button class="msh-tab msh-tab--active" role="tab" data-tab="blocks">الكتل</button>
+          <button class="msh-tab" role="tab" data-tab="add">إضافة</button>
+          <button class="msh-tab" role="tab" data-tab="templates">قوالب</button>
+        </div>
+
+        <div class="msh-panel msh-panel--active" id="panelBlocks" role="tabpanel">
+          <div class="blocks-list" id="blocksList" aria-live="polite"></div>
+        </div>
+
+        <div class="msh-panel" id="panelAdd" role="tabpanel">
+          <form class="form-row" id="addForm">
+            <div class="form-grid">
+              <label class="msh-label">الاسم</label>
+              <label class="msh-label">اللون</label>
+            </div>
+            <input class="msh-input" id="blockName" placeholder="مثال: مذاكرة" required maxlength="20">
+            <div class="msh-grid" style="grid-template-columns:repeat(auto-fill,minmax(36px,1fr));gap:8px" id="colorGrid"></div>
+            <div class="form-grid">
+              <div>
+                <label class="msh-label">البداية</label>
+                <div class="time-inputs"><input class="msh-input" type="number" id="startH" min="0" max="23" value="0" required><span class="time-sep">:</span><input class="msh-input" type="number" id="startM" min="0" max="59" value="0" required></div>
+              </div>
+              <div>
+                <label class="msh-label">النهاية</label>
+                <div class="time-inputs"><input class="msh-input" type="number" id="endH" min="0" max="23" value="1" required><span class="time-sep">:</span><input class="msh-input" type="number" id="endM" min="0" max="59" value="0" required></div>
+              </div>
+            </div>
+            <button class="msh-btn msh-btn--primary" type="submit">حفظ الكتلة</button>
+          </form>
+        </div>
+
+        <div class="msh-panel" id="panelTemplates" role="tabpanel">
+          <div class="templates" id="templateBtns"></div>
+          <div class="legend" id="legend"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="../shared.js"></script>
+  <script>
+    (() => {
+      'use strict';
+
+      // ── Constants ──
+      const ACTIVITIES = [
+        { id: 'study', name: 'مذاكرة', color: '#38bdf8' },
+        { id: 'gym', name: 'جيم/تمرين', color: '#34d399' },
+        { id: 'walk', name: 'مشي', color: '#fbbf24' },
+        { id: 'music', name: 'موسيقى', color: '#a78bfa' },
+        { id: 'rest', name: 'راحة/نوم', color: '#fb923c' },
+        { id: 'free', name: 'وقت حر', color: '#22d3ee' }
+      ];
+
+      const TEMPLATES = {
+        college: {
+          name: 'يوم كلية',
+          blocks: [
+            { name: 'نوم', color: '#fb923c', start: 0, end: 7 },
+            { name: 'مذاكرة', color: '#38bdf8', start: 8, end: 13 },
+            { name: 'راحة/نوم', color: '#fb923c', start: 13, end: 15 },
+            { name: 'مذاكرة', color: '#38bdf8', start: 15, end: 20 },
+            { name: 'وقت حر', color: '#22d3ee', start: 20, end: 23 },
+            { name: 'نوم', color: '#fb923c', start: 23, end: 24 }
+          ]
+        },
+        gym: {
+          name: 'يوم جيم',
+          blocks: [
+            { name: 'نوم', color: '#fb923c', start: 0, end: 7 },
+            { name: 'وقت حر', color: '#22d3ee', start: 7, end: 9 },
+            { name: 'مشي', color: '#fbbf24', start: 9, end: 10 },
+            { name: 'جيم/تمرين', color: '#34d399', start: 10, end: 12 },
+            { name: 'راحة/نوم', color: '#fb923c', start: 12, end: 14 },
+            { name: 'مذاكرة', color: '#38bdf8', start: 14, end: 18 },
+            { name: 'وقت حر', color: '#22d3ee', start: 18, end: 22 },
+            { name: 'نوم', color: '#fb923c', start: 22, end: 24 }
+          ]
+        },
+        holiday: {
+          name: 'إجازة',
+          blocks: [
+            { name: 'نوم', color: '#fb923c', start: 0, end: 9 },
+            { name: 'وقت حر', color: '#22d3ee', start: 9, end: 13 },
+            { name: 'مشي', color: '#fbbf24', start: 13, end: 14 },
+            { name: 'موسيقى', color: '#a78bfa', start: 14, end: 16 },
+            { name: 'وقت حر', color: '#22d3ee', start: 16, end: 21 },
+            { name: 'راحة/نوم', color: '#fb923c', start: 21, end: 23 },
+            { name: 'وقت حر', color: '#22d3ee', start: 23, end: 24 }
+          ]
+        }
+      };
+
+      const STORE_KEY = 'blocks';
+      const STORE = MSH.store('msh_dial_');
+
+      // ── State ──
+      let blocks = [];
+      let selectedColor = ACTIVITIES[0].color;
+      let editingId = null;
+
+      // ── DOM ──
+      const canvas = document.getElementById('dialCanvas');
+      const dialTime = document.getElementById('dialTime');
+      const dialRemaining = document.getElementById('dialRemaining');
+      const dialActivity = document.getElementById('dialActivity');
+      const activityDot = document.getElementById('activityDot');
+      const activityLabel = document.getElementById('activityLabel');
+      const activityNext = document.getElementById('activityNext');
+      const blocksList = document.getElementById('blocksList');
+      const colorGrid = document.getElementById('colorGrid');
+      const templateBtns = document.getElementById('templateBtns');
+      const legend = document.getElementById('legend');
+      const addForm = document.getElementById('addForm');
+
+      // ── Canvas setup ──
+      const dial = MSH.canvas(canvas, drawDial);
+      // defer first draw until canvas has correct size
+      requestAnimationFrame(() => { dial.init(drawDial); });
+
+      // ── Helpers ──
+      function fmtTime(h, m) { return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0'); }
+      function parseTime(v) { const n = parseInt(v, 10); return isNaN(n) ? 0 : Math.max(0, n); }
+      function nowMinutes() { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); }
+      function minsToStr(m) { const h = Math.floor(m / 60); const mm = m % 60; return fmtTime(h, mm); }
+      function angleFromMins(m) { return (m / 1440) * Math.PI * 2 - Math.PI / 2; }
+      function minsFromAngle(a) { return ((a + Math.PI / 2) / (Math.PI * 2)) * 1440; }
+      function normalizeMins(m) { return ((m % 1440) + 1440) % 1440; }
+      function blocksOverlap(b1, b2, ignoreId) {
+        const s1 = b1.start, e1 = b1.end === 1440 ? 1440 : b1.end;
+        const s2 = b2.start, e2 = b2.end === 1440 ? 1440 : b2.end;
+        if (b1.id === ignoreId) return false;
+        return s1 < e2 && s2 < e1;
+      }
+      function genId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+      // ── Storage ──
+      function loadBlocks() {
+        const saved = STORE.get(STORE_KEY);
+        if (saved && Array.isArray(saved)) {
+          blocks = saved.map(b => ({ ...b, id: b.id || genId() }));
+        }
+      }
+      function saveBlocks() { STORE.set(STORE_KEY, blocks); }
+
+      // ── Render ──
+      function renderColorGrid() {
+        colorGrid.innerHTML = '';
+        ACTIVITIES.forEach(a => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.style.cssText = `width:36px;height:36px;border-radius:6px;border:2px solid ${a.color === selectedColor ? 'var(--accent)' : 'transparent'};background:${a.color};cursor:pointer;transition:var(--transition)`;
+          btn.dataset.color = a.color;
+          btn.title = a.name;
+          btn.onclick = () => { selectedColor = a.color; renderColorGrid(); };
+          colorGrid.appendChild(btn);
+        });
+      }
+
+      function renderBlocks() {
+        blocksList.innerHTML = '';
+        if (blocks.length === 0) {
+          blocksList.innerHTML = '<div style="text-align:center;color:var(--text-muted);padding:24px">لا توجد كتل — اضغط على القرص أو تبويب "إضافة"</div>';
+          return;
+        }
+        const sorted = [...blocks].sort((a, b) => a.start - b.start);
+        sorted.forEach(b => {
+          const row = document.createElement('div');
+          row.className = 'block-row';
+          row.innerHTML = `
+            <div class="block-row__color" style="background:${b.color}"></div>
+            <div class="block-row__info">
+              <div class="block-row__name">${b.name}</div>
+              <div class="block-row__time">${fmtTime(Math.floor(b.start / 60), b.start % 60)} – ${b.end === 1440 ? '24:00' : fmtTime(Math.floor(b.end / 60), b.end % 60)}</div>
+            </div>
+            <div class="block-row__actions">
+              <button class="msh-btn msh-btn--ghost block-row__btn" data-edit="${b.id}">تعديل</button>
+              <button class="msh-btn msh-btn--danger block-row__btn" data-del="${b.id}">حذف</button>
+            </div>
+          `;
+          blocksList.appendChild(row);
+        });
+        blocksList.querySelectorAll('[data-edit]').forEach(btn => btn.onclick = () => editBlock(btn.dataset.edit));
+        blocksList.querySelectorAll('[data-del]').forEach(btn => btn.onclick = () => deleteBlock(btn.dataset.del));
+      }
+
+      function renderTemplates() {
+        templateBtns.innerHTML = '';
+        Object.entries(TEMPLATES).forEach(([key, tpl]) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'template-btn';
+          btn.textContent = tpl.name;
+          btn.onclick = () => applyTemplate(key);
+          templateBtns.appendChild(btn);
+        });
+        legend.innerHTML = '';
+        ACTIVITIES.forEach(a => {
+          const item = document.createElement('div');
+          item.className = 'legend-item';
+          item.innerHTML = `<span class="legend-dot" style="background:${a.color}"></span>${a.name}`;
+          legend.appendChild(item);
+        });
+      }
+
+      function renderTabs() {
+        document.querySelectorAll('.msh-tab').forEach(t => t.classList.toggle('msh-tab--active', t.dataset.tab === currentTab));
+        document.querySelectorAll('.msh-panel').forEach(p => p.classList.toggle('msh-panel--active', p.id === `panel${currentTab.charAt(0).toUpperCase() + currentTab.slice(1)}`));
+      }
+
+      // ── Dial drawing ──
+      function drawDial(ctx) {
+        const w = canvas.width, h = canvas.height;
+        const cx = w / 2, cy = h / 2;
+        const r = Math.min(w, h) / 2 - 4;
+        ctx.clearRect(0, 0, w, h);
+
+        // Day/night arcs
+        const dayStart = 6 * 60, dayEnd = 18 * 60;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, angleFromMins(dayStart), angleFromMins(dayEnd));
+        ctx.strokeStyle = 'rgba(251,191,36,0.35)';
+        ctx.lineWidth = Math.max(2, r * 0.12);
+        ctx.lineCap = 'butt';
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, angleFromMins(dayEnd), angleFromMins(dayStart + 1440));
+        ctx.strokeStyle = 'rgba(56,189,248,0.25)';
+        ctx.lineWidth = Math.max(2, r * 0.12);
+        ctx.stroke();
+
+        // Blocks
+        const nowM = nowMinutes();
+        blocks.forEach(b => {
+          const s = angleFromMins(b.start), e = angleFromMins(b.end === 1440 ? 1439.99 : b.end);
+          const isNow = nowM >= b.start && nowM < (b.end === 1440 ? 1440 : b.end);
+          ctx.beginPath();
+          ctx.arc(cx, cy, r * 0.72, s, e);
+          ctx.strokeStyle = b.color + (isNow ? 'FF' : 'CC');
+          ctx.lineWidth = Math.max(3, r * 0.1);
+          ctx.lineCap = 'round';
+          ctx.stroke();
+          if (isNow) {
+            ctx.beginPath();
+            ctx.arc(cx, cy, r * 0.72, s, e);
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+          }
+        });
+
+        // Hour ticks
+        for (let h = 0; h < 24; h++) {
+          const a = angleFromMins(h * 60);
+          const isMajor = h % 3 === 0;
+          const len = isMajor ? r * 0.18 : r * 0.09;
+          const lw = isMajor ? 2 : 1;
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(a) * (r - len), cy + Math.sin(a) * (r - len));
+          ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+          ctx.strokeStyle = 'rgba(255,255,255,' + (isMajor ? '0.35' : '0.15') + ')';
+          ctx.lineWidth = lw;
+          ctx.stroke();
+          if (isMajor) {
+            const tx = cx + Math.cos(a) * (r - len - 10);
+            const ty = cy + Math.sin(a) * (r - len - 10);
+            ctx.fillStyle = 'var(--text-muted)';
+            ctx.font = `${Math.max(10, r * 0.07)}px "Cascadia Code",monospace`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(String(h).padStart(2, '0'), tx, ty);
+          }
+        }
+
+        // Center dot
+        ctx.beginPath();
+        ctx.arc(cx, cy, Math.max(4, r * 0.03), 0, Math.PI * 2);
+        ctx.fillStyle = 'var(--text)';
+        ctx.fill();
+
+        // Current time hand
+        const nowAngle = angleFromMins(nowM);
+        const hr = r * 0.55;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(nowAngle) * 8, cy + Math.sin(nowAngle) * 8);
+        ctx.lineTo(cx + Math.cos(nowAngle) * hr, cy + Math.sin(nowAngle) * hr);
+        ctx.strokeStyle = 'var(--accent)';
+        ctx.lineWidth = 3;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(cx + Math.cos(nowAngle) * hr, cy + Math.sin(nowAngle) * hr, 5, 0, Math.PI * 2);
+        ctx.fillStyle = 'var(--accent)';
+        ctx.fill();
+      }
+
+      // ── Activity pill ──
+      function updateActivityPill() {
+        const nowM = nowMinutes();
+        const sorted = [...blocks].sort((a, b) => a.start - b.start);
+        let current = null, next = null;
+        for (let i = 0; i < sorted.length; i++) {
+          const b = sorted[i];
+          const end = b.end === 1440 ? 1440 : b.end;
+          if (nowM >= b.start && nowM < end) { current = b; next = sorted[(i + 1) % sorted.length]; break; }
+          if (nowM < b.start) { next = b; break; }
+        }
+        if (current) {
+          dialActivity.style.display = 'flex';
+          activityDot.style.background = current.color;
+          activityLabel.textContent = `الآن: ${current.name}`;
+          if (next) {
+            const nextEnd = next.end === 1440 ? 1440 : next.end;
+            const until = (next.start - nowM + 1440) % 1440;
+            activityNext.textContent = `→ ${next.name} بعد ${minsToStr(until)}`;
+          } else activityNext.textContent = '';
+        } else {
+          dialActivity.style.display = 'none';
+        }
+      }
+
+      // ── Time updates ──
+      function updateTimeDisplay() {
+        const d = new Date();
+        dialTime.textContent = d.toLocaleTimeString('ar-EG', { hour12: false });
+        const rem = 1440 - nowMinutes();
+        dialRemaining.textContent = `باقي من اليوم: ${minsToStr(rem)}`;
+        updateActivityPill();
+      }
+      setInterval(updateTimeDisplay, 1000);
+      updateTimeDisplay();
+
+      // ── Canvas click → add block ──
+      canvas.addEventListener('click', e => {
+        const p = dial.getPoint(e);
+        const cx = canvas.width / 2, cy = canvas.height / 2;
+        const dx = p.x - cx, dy = p.y - cy;
+        const dist = Math.hypot(dx, dy);
+        const r = Math.min(canvas.width, canvas.height) / 2 - 4;
+        if (dist > r * 0.9) return;
+        let angle = Math.atan2(dy, dx);
+        let mins = Math.round(minsFromAngle(angle));
+        mins = normalizeMins(mins);
+        const start = mins;
+        const end = normalizeMins(mins + 60);
+        document.getElementById('startH').value = Math.floor(start / 60);
+        document.getElementById('startM').value = start % 60;
+        document.getElementById('endH').value = Math.floor(end / 60);
+        document.getElementById('endM').value = end % 60;
+        switchTab('add');
+        document.getElementById('blockName').focus();
+      });
+
+      // ── Block CRUD ──
+      function editBlock(id) {
+        const b = blocks.find(x => x.id === id);
+        if (!b) return;
+        editingId = id;
+        document.getElementById('blockName').value = b.name;
+        selectedColor = b.color;
+        renderColorGrid();
+        document.getElementById('startH').value = Math.floor(b.start / 60);
+        document.getElementById('startM').value = b.start % 60;
+        document.getElementById('endH').value = b.end === 1440 ? 23 : Math.floor(b.end / 60);
+        document.getElementById('endM').value = b.end === 1440 ? 59 : b.end % 60;
+        switchTab('add');
+        document.getElementById('blockName').focus();
+        addForm.querySelector('button[type=submit]').textContent = 'تحديث الكتلة';
+      }
+
+      function deleteBlock(id) {
+        blocks = blocks.filter(b => b.id !== id);
+        saveBlocks();
+        renderBlocks();
+        MSH.toast('🗑️ تم الحذف');
+      }
+
+      function applyTemplate(key) {
+        const tpl = TEMPLATES[key];
+        if (!tpl) return;
+        if (!confirm(`تطبيق قالب "${tpl.name}" سيستبدل جميع الكتل الحالية. متابعة؟`)) return;
+        blocks = tpl.blocks.map((b, i) => ({ ...b, id: genId(), start: b.start * 60, end: b.end === 24 ? 1440 : b.end * 60 }));
+        saveBlocks();
+        renderBlocks();
+        MSH.toast(`✅ تم تطبيق: ${tpl.name}`);
+      }
+
+      // ── Form submit ──
+      addForm.addEventListener('submit', e => {
+        e.preventDefault();
+        const name = document.getElementById('blockName').value.trim();
+        if (!name) { MSH.toast('❌ أدخل اسم الكتلة'); return; }
+        const sH = parseTime(document.getElementById('startH').value);
+        const sM = parseTime(document.getElementById('startM').value);
+        const eH = parseTime(document.getElementById('endH').value);
+        const eM = parseTime(document.getElementById('endM').value);
+        let start = sH * 60 + sM;
+        let end = eH * 60 + eM;
+        if (end <= start) end += 1440;
+        if (end > 1440) end = 1440;
+        const newBlock = editingId ? blocks.find(b => b.id === editingId) : { id: genId() };
+        const candidate = { ...newBlock, name, color: selectedColor, start, end };
+        if (blocks.some(b => blocksOverlap(b, candidate, editingId))) { MSH.toast('❌ تتداخل مع كتلة موجودة'); return; }
+        Object.assign(newBlock, candidate);
+        if (!editingId) blocks.push(newBlock);
+        saveBlocks();
+        renderBlocks();
+        editingId = null;
+        addForm.reset();
+        addForm.querySelector('button[type=submit]').textContent = 'حفظ الكتلة';
+        renderColorGrid();
+        MSH.toast(editingId ? '✅ تم التحديث' : '✅ تم الإضافة');
+      });
+
+      // ── Tabs ──
+      let currentTab = 'blocks';
+      function switchTab(tab) {
+        currentTab = tab;
+        renderTabs();
+      }
+      document.querySelectorAll('.msh-tab').forEach(t => t.onclick = () => switchTab(t.dataset.tab));
+
+      // ── Init ──
+      loadBlocks();
+      renderColorGrid();
+      renderBlocks();
+      renderTemplates();
+      renderTabs();
+    })();
+  </script>
+</body>
+</html>

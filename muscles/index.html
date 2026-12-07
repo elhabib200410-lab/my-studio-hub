@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Muscle Recovery Heatmap</title>
+  <link rel="stylesheet" href="../shared.css">
+  <style>
+    .view-toggle{display:flex;gap:8px;margin-bottom:16px}
+    .muscle-svg{width:100%;height:auto;max-width:520px;margin:0 auto;display:block;touch-action:none}
+    .muscle-region{cursor:pointer;transition:filter .3s ease,opacity .3s;vector-effect:non-scaling-stroke}
+    .muscle-region:hover{filter:brightness(1.25) drop-shadow(0 0 6px currentColor);opacity:1}
+    .muscle-region--trained{filter:drop-shadow(0 0 10px currentColor)}
+    .muscle-region--crimson{fill:#f87171;stroke:#fff}
+    .muscle-region--amber{fill:#fbbf24;stroke:#fff}
+    .muscle-region--emerald{fill:#34d399;stroke:#fff}
+    .muscle-region--neutral{fill:rgba(255,255,255,0.06);stroke:rgba(255,255,255,0.15)}
+    .muscle-region--neutral:hover{fill:rgba(255,255,255,0.12)}
+    .intensity-select{display:flex;gap:8px;margin:16px 0;flex-wrap:wrap;justify-content:center}
+    .intensity-btn{padding:8px 16px;border-radius:var(--radius-sm);font-weight:600;font-size:.85rem;border:1px solid var(--border);background:rgba(255,255,255,0.05);color:var(--text);cursor:pointer;transition:var(--transition)}
+    .intensity-btn:hover{border-color:var(--accent);color:var(--accent)}
+    .intensity-btn--active{background:rgba(56,189,248,0.18);border-color:var(--accent);color:var(--accent)}
+    .presets{display:flex;gap:8px;margin:16px 0;flex-wrap:wrap;justify-content:center}
+    .preset-btn{padding:10px 18px;border-radius:var(--radius-sm);font-weight:600;font-size:.85rem;border:1px solid var(--border);background:rgba(255,255,255,0.05);color:var(--text);cursor:pointer;transition:var(--transition)}
+    .preset-btn:hover{border-color:var(--accent);color:var(--accent);background:rgba(56,189,248,0.1)}
+    .summary{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:16px 0;padding:12px;background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:var(--radius)}
+    .summary-item{display:flex;flex-direction:column;align-items:center;gap:4px}
+    .summary-value{font-size:1.5rem;font-weight:700;font-family:"Cascadia Code","Fira Code",monospace}
+    .summary-label{font-size:.7rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.08em}
+    .summary-ready{color:var(--ok)}
+    .summary-recovering{color:var(--warn)}
+    .summary-fatigued{color:var(--danger)}
+    .history{margin-top:24px}
+    .history-list{display:flex;flex-direction:column;gap:8px;max-height:280px;overflow-y:auto;padding-right:8px}
+    .history-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:var(--radius-sm);transition:var(--transition)}
+    .history-item:hover{border-color:rgba(56,189,248,0.3)}
+    .history-muscle{display:flex;align-items:center;gap:8px;flex:1}
+    .history-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+    .history-name{font-weight:600;font-size:.9rem}
+    .history-time{font-size:.75rem;color:var(--text-muted);font-family:"Cascadia Code","Fira Code",monospace;white-space:nowrap}
+    .history-intensity{font-size:.65rem;font-weight:700;padding:2px 8px;border-radius:999px;text-transform:uppercase;letter-spacing:.04em}
+    .history-intensity--med{background:rgba(251,191,36,0.15);color:var(--warn);border:1px solid rgba(251,191,36,0.25)}
+    .history-intensity--high{background:rgba(248,113,113,0.15);color:var(--danger);border:1px solid rgba(248,113,113,0.25)}
+    .history-clear{padding:8px 16px;margin-top:12px;border-radius:var(--radius-sm);font-weight:600;font-size:.85rem}
+    .toast-undo{margin-right:12px;padding:4px 10px;border-radius:var(--radius-sm);font-size:.75rem;font-weight:600;background:rgba(248,113,113,0.18);color:var(--danger);border:1px solid rgba(248,113,113,0.3);cursor:pointer}
+    .toast-undo:hover{background:rgba(248,113,113,0.3)}
+    @media (max-width:480px){
+      .muscle-svg{max-width:100%}
+      .summary-value{font-size:1.2rem}
+    }
+  </style>
+</head>
+<body>
+  <header class="msh-topbar">
+    <a class="msh-topbar__home" href="../index.html">← الرئيسية</a>
+    <span class="msh-topbar__title">خريطة استشفاء العضلات</span>
+  </header>
+
+  <main class="msh-container">
+    <div class="msh-card" style="padding:24px">
+      <div class="view-toggle">
+        <button class="msh-tab msh-tab--active" data-view="front" role="tab" aria-selected="true">الأمامي</button>
+        <button class="msh-tab" data-view="back" role="tab" aria-selected="false">الخلفي</button>
+      </div>
+
+      <div class="intensity-select" role="group" aria-label="شدة التمرين">
+        <button class="intensity-btn intensity-btn--active" data-intensity="48" data-hours="48">متوسطة (48 س)</button>
+        <button class="intensity-btn" data-intensity="72" data-hours="72">عالية (72 س)</button>
+      </div>
+
+      <div class="presets" role="group" aria-label="تمارين سريعة">
+        <button class="preset-btn" data-preset="fullbody">الجسم كامل</button>
+        <button class="preset-btn" data-preset="upper">العلوي</button>
+        <button class="preset-btn" data-preset="lower">السفلي</button>
+        <button class="preset-btn" data-preset="grip">يوم القبضة</button>
+      </div>
+
+      <div class="summary" role="region" aria-live="polite" aria-label="ملخص حالة العضلات">
+        <div class="summary-item">
+          <span class="summary-value summary-ready" id="readyCount">0</span>
+          <span class="summary-label">جاهزة</span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-value summary-recovering" id="recoveringCount">0</span>
+          <span class="summary-label">تستشفي</span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-value summary-fatigued" id="fatiguedCount">0</span>
+          <span class="summary-label">مجهدة</span>
+        </div>
+      </div>
+
+      <svg class="muscle-svg" id="svgFront" viewBox="0 0 400 700" preserveAspectRatio="xMidYMid meet" role="img" aria-label="مخطط تشريحي أمامي للعضلات">
+        <!-- Front SVG paths will be injected by JS -->
+      </svg>
+
+      <svg class="muscle-svg" id="svgBack" viewBox="0 0 400 700" preserveAspectRatio="xMidYMid meet" role="img" aria-label="مخطط تشريحي خلفي للعضلات" style="display:none">
+        <!-- Back SVG paths will be injected by JS -->
+      </svg>
+    </div>
+
+    <div class="msh-card history" style="padding:24px">
+      <h3 style="font-size:1rem;font-weight:700;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between">
+        سجل التمارين
+        <button class="history-clear msh-btn msh-btn--danger" id="clearHistory">مسح السجل</button>
+      </h3>
+      <div class="history-list" id="historyList" role="log" aria-label="سجل التمارين المنفذة"></div>
+    </div>
+  </main>
+
+  <script src="../shared.js"></script>
+  <script>
+(() => {
+  'use strict';
+
+  // ── Muscle Definitions ────────────────────────────────────────────────────────
+  const MUSCLES = {
+    front: {
+      chest: { id: 'chest', nameAr: 'الصدر', nameEn: 'Chest', path: 'M140,120 Q100,140 100,190 Q100,240 140,260 Q180,260 200,240 Q200,190 200,140 Q200,100 140,120 Z' },
+      frontDelt: { id: 'frontDelt', nameAr: 'الدالية الأمامية', nameEn: 'Front Delt', path: 'M140,100 Q110,110 110,140 Q110,160 140,170 Q170,170 180,150 Q180,120 160,100 Q150,90 140,100 Z' },
+      sideDelt: { id: 'sideDelt', nameAr: 'الدالية الجانبية', nameEn: 'Side Delt', path: 'M100,150 Q80,160 80,200 Q80,230 100,240 Q130,240 140,220 Q140,190 130,170 Q120,160 100,150 Z' },
+      rearDelt: { id: 'rearDelt', nameAr: 'الدالية الخلفية', nameEn: 'Rear Delt', path: 'M140,170 Q160,180 180,200 Q180,220 160,230 Q130,230 120,210 Q120,190 140,170 Z' },
+      biceps: { id: 'biceps', nameAr: 'العضلة ذات الرأسين', nameEn: 'Biceps', path: 'M130,170 Q110,200 110,250 Q110,290 130,300 Q150,300 155,270 Q160,240 150,200 Q140,180 130,170 Z' },
+      triceps: { id: 'triceps', nameAr: 'العضلة ثلاثية الرؤوس', nameEn: 'Triceps', path: 'M170,160 Q190,180 200,220 Q200,270 180,290 Q160,290 155,260 Q155,230 165,200 Q170,175 170,160 Z' },
+      forearms: { id: 'forearms', nameAr: 'الساعدان/القبضة', nameEn: 'Forearms/Grip', path: 'M145,300 Q125,340 125,420 Q125,460 145,480 Q165,480 175,450 Q175,400 165,350 Q160,310 145,300 Z' },
+      abs: { id: 'abs', nameAr: 'البطن', nameEn: 'Abs', path: 'M150,260 Q120,300 120,380 Q120,430 150,450 Q180,430 180,380 Q180,300 150,260 Z' },
+      quads: { id: 'quads', nameAr: 'الأربية', nameEn: 'Quads', path: 'M155,450 Q125,500 125,580 Q125,630 155,650 Q185,630 185,580 Q185,500 155,450 Z' },
+      hamstrings: { id: 'hamstrings', nameAr: 'الأوتار الركبية', nameEn: 'Hamstrings', path: 'M155,450 Q125,500 125,580 Q125,630 155,650 Q185,630 185,580 Q185,500 155,450 Z' },
+      glutes: { id: 'glutes', nameAr: 'الأرداف', nameEn: 'Glutes', path: 'M130,420 Q100,460 100,520 Q100,560 130,580 Q160,560 180,520 Q180,460 160,420 Q145,400 130,420 Z' },
+      calves: { id: 'calves', nameAr: 'العضلة الربلية', nameEn: 'Calves', path: 'M150,650 Q130,680 130,700 Q130,710 150,715 Q170,710 170,700 Q170,680 150,650 Z' }
+    },
+    back: {
+      upperBack: { id: 'upperBack', nameAr: 'الظهر العلوي/اللات', nameEn: 'Upper Back/Lats', path: 'M80,120 Q60,160 60,240 Q60,300 80,330 Q120,330 140,300 Q160,260 170,220 Q175,180 165,140 Q155,110 130,100 Q100,95 80,120 Z M220,120 Q240,95 270,100 Q295,110 285,140 Q280,180 270,220 Q260,260 240,300 Q200,330 180,330 Q160,300 160,240 Q160,160 180,120 Q200,95 220,120 Z' },
+      lowerBack: { id: 'lowerBack', nameAr: 'الظهر السفلي', nameEn: 'Lower Back', path: 'M140,330 Q110,380 110,450 Q110,500 140,520 Q170,500 170,450 Q170,380 140,330 Z' },
+      glutesBack: { id: 'glutesBack', nameAr: 'الأرداف (خلفي)', nameEn: 'Glutes (Back)', path: 'M130,440 Q100,480 100,540 Q100,580 130,600 Q160,580 180,540 Q180,480 160,440 Q145,420 130,440 Z' },
+      hamstringsBack: { id: 'hamstringsBack', nameAr: 'الأوتار الركبية (خلفي)', nameEn: 'Hamstrings (Back)', path: 'M135,500 Q110,550 110,620 Q110,660 135,680 Q160,660 160,620 Q160,550 135,500 Z' },
+      calvesBack: { id: 'calvesBack', nameAr: 'العضلة الربلية (خلفي)', nameEn: 'Calves (Back)', path: 'M140,680 Q120,700 120,715 Q120,720 140,725 Q160,720 160,715 Q160,700 140,680 Z' },
+      rearDeltBack: { id: 'rearDeltBack', nameAr: 'الدالية الخلفية', nameEn: 'Rear Delt', path: 'M130,130 Q110,150 110,180 Q110,200 130,210 Q150,200 160,180 Q160,150 140,130 Q135,120 130,130 Z M220,130 Q240,120 250,130 Q255,150 240,180 Q240,200 220,210 Q200,200 190,180 Q190,150 200,130 Q210,120 220,130 Z' }
+    }
+  };
+
+  // Muscle groups for presets
+  const PRESETS = {
+    fullbody: ['chest', 'frontDelt', 'sideDelt', 'rearDelt', 'biceps', 'triceps', 'forearms', 'abs', 'quads', 'hamstrings', 'glutes', 'calves', 'upperBack', 'lowerBack'],
+    upper: ['chest', 'frontDelt', 'sideDelt', 'rearDelt', 'biceps', 'triceps', 'forearms', 'abs', 'upperBack', 'lowerBack'],
+    lower: ['quads', 'hamstrings', 'glutes', 'calves', 'glutesBack', 'hamstringsBack', 'calvesBack'],
+    grip: ['forearms', 'biceps', 'rearDelt', 'rearDeltBack']
+  };
+
+  // Intensity mapping
+  const INTENSITY_LABELS = { 48: { ar: 'متوسطة', en: 'Medium' }, 72: { ar: 'عالية', en: 'High' } };
+
+  // ── State ──────────────────────────────────────────────────────────────────────
+  const store = MSH.store('msh_muscles_');
+  let trainedMuscles = store.get('trained', {});
+  let selectedView = 'front';
+  let selectedIntensity = 48;
+  let pendingLog = null;
+  let updateTimer = null;
+
+  // ── DOM Elements ───────────────────────────────────────────────────────────────
+  const svgFront = document.getElementById('svgFront');
+  const svgBack = document.getElementById('svgBack');
+  const viewTabs = document.querySelectorAll('[data-view]');
+  const intensityBtns = document.querySelectorAll('[data-intensity]');
+  const presetBtns = document.querySelectorAll('[data-preset]');
+  const readyCount = document.getElementById('readyCount');
+  const recoveringCount = document.getElementById('recoveringCount');
+  const fatiguedCount = document.getElementById('fatiguedCount');
+  const historyList = document.getElementById('historyList');
+  const clearHistoryBtn = document.getElementById('clearHistory');
+
+  // ── SVG Rendering ──────────────────────────────────────────────────────────────
+  function renderSVG(view) {
+    const muscles = MUSCLES[view];
+    const svg = view === 'front' ? svgFront : svgBack;
+    const otherSvg = view === 'front' ? svgBack : svgFront;
+
+    // Build SVG content
+    let svgContent = '';
+    Object.values(muscles).forEach(m => {
+      const state = trainedMuscles[m.id];
+      let cls = 'muscle-region';
+      let fill = 'rgba(255,255,255,0.06)';
+      let stroke = 'rgba(255,255,255,0.15)';
+
+      if (state) {
+        cls += ' muscle-region--trained';
+        const elapsed = (Date.now() - state.time) / 36e5;
+        const total = state.intensity;
+        const ratio = Math.min(elapsed / total, 1);
+
+        if (ratio >= 1) {
+          cls += ' muscle-region--emerald';
+        } else if (ratio >= 0.5) {
+          cls += ' muscle-region--amber';
+        } else {
+          cls += ' muscle-region--crimson';
+        }
+      } else {
+        cls += ' muscle-region--neutral';
+      }
+
+      const tooltip = `${m.nameAr} / ${m.nameEn}${state ? `\nباقي: ${formatRemaining(state)}` : ''}`;
+      svgContent += `<path class="${cls}" data-muscle="${m.id}" d="${m.path}" aria-label="${tooltip}" role="button" tabindex="0"/>`;
+    });
+
+    svg.innerHTML = svgContent;
+    svg.style.display = 'block';
+    otherSvg.style.display = 'none';
+
+    // Attach click/keyboard handlers
+    svg.querySelectorAll('.muscle-region').forEach(path => {
+      path.addEventListener('click', () => handleMuscleClick(path.dataset.muscle, view));
+      path.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleMuscleClick(path.dataset.muscle, view); } });
+    });
+  }
+
+  function formatRemaining(state) {
+    const elapsed = (Date.now() - state.time) / 36e5;
+    const remaining = Math.max(0, state.intensity - elapsed);
+    const h = Math.floor(remaining);
+    const m = Math.floor((remaining - h) * 60);
+    return `${h}س ${m}د`;
+  }
+
+  // ── Muscle Click Handler ───────────────────────────────────────────────────────
+  function handleMuscleClick(muscleId, view) {
+    const muscles = MUSCLES[view];
+    const muscle = muscles[muscleId];
+    if (!muscle) return;
+
+    const existing = trainedMuscles[muscleId];
+    if (existing) {
+      // Already trained - show remaining time
+      MSH.toast(`${muscle.nameAr}: متبقي ${formatRemaining(existing)}`);
+      MSH.audio.beep(660, 0.1);
+      return;
+    }
+
+    // Log as trained now
+    const now = Date.now();
+    trainedMuscles[muscleId] = { time: now, intensity: selectedIntensity, view };
+    store.set('trained', trainedMuscles);
+
+    // Add to history
+    addToHistory(muscleId, muscle.nameAr, muscle.nameEn, selectedIntensity, now);
+
+    // Visual feedback
+    MSH.audio.beep(880, 0.12);
+    MSH.toast(`✅ تم تسجيل ${muscle.nameAr} (${INTENSITY_LABELS[selectedIntensity].ar})`);
+
+    updateAll();
+  }
+
+  // ── Preset Handler ─────────────────────────────────────────────────────────────
+  function handlePreset(presetKey) {
+    const muscles = PRESETS[presetKey];
+    if (!muscles) return;
+
+    let count = 0;
+    muscles.forEach(mId => {
+      const view = MUSCLES.front[mId] ? 'front' : 'back';
+      if (!trainedMuscles[mId]) {
+        trainedMuscles[mId] = { time: Date.now(), intensity: selectedIntensity, view };
+        count++;
+      }
+    });
+
+    if (count > 0) {
+      store.set('trained', trainedMuscles);
+      MSH.audio.chime();
+      MSH.toast(`✅ تم تسجيل ${count} عضلة لتمرين ${presetLabels[presetKey]}`);
+    } else {
+      MSH.toast('ℹ️ جميع العضلات مسجلة بالفعل');
+      MSH.audio.beep(440, 0.1);
+    }
+    updateAll();
+  }
+
+  const presetLabels = { fullbody: 'الجسم كامل', upper: 'العلوي', lower: 'السفلي', grip: 'يوم القبضة' };
+
+  // ── History ────────────────────────────────────────────────────────────────────
+  function addToHistory(muscleId, nameAr, nameEn, intensity, timestamp) {
+    const history = store.get('history', []);
+    history.unshift({ muscleId, nameAr, nameEn, intensity, time: timestamp });
+    if (history.length > 100) history.length = 100;
+    store.set('history', history);
+    renderHistory();
+  }
+
+  function renderHistory() {
+    const history = store.get('history', []);
+    if (history.length === 0) {
+      historyList.innerHTML = '<p style="color:var(--text-muted);text-align:center;padding:16px">لا يوجد سجل تمارين بعد</p>';
+      return;
+    }
+
+    historyList.innerHTML = history.slice(0, 30).map(item => {
+      const date = new Date(item.time);
+      const timeStr = date.toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' });
+      const dateStr = date.toLocaleDateString('ar-SA', { month: 'short', day: 'numeric' });
+      const intensityClass = item.intensity === 48 ? 'history-intensity--med' : 'history-intensity--high';
+      const intensityLabel = INTENSITY_LABELS[item.intensity].ar;
+
+      // Determine current state color for dot
+      let dotColor = 'var(--ok)';
+      const trained = trainedMuscles[item.muscleId];
+      if (trained) {
+        const elapsed = (Date.now() - trained.time) / 36e5;
+        const ratio = Math.min(elapsed / trained.intensity, 1);
+        if (ratio >= 1) dotColor = 'var(--ok)';
+        else if (ratio >= 0.5) dotColor = 'var(--warn)';
+        else dotColor = 'var(--danger)';
+      }
+
+      return `
+        <div class="history-item">
+          <div class="history-muscle">
+            <span class="history-dot" style="background:${dotColor}"></span>
+            <span class="history-name">${item.nameAr}</span>
+          </div>
+          <span class="history-time">${dateStr} ${timeStr}</span>
+          <span class="history-intensity ${intensityClass}">${intensityLabel}</span>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function clearHistory() {
+    store.del('history');
+    renderHistory();
+    MSH.toast('🗑️ تم مسح السجل');
+    MSH.audio.buzzer();
+  }
+
+  // ── Summary Update ─────────────────────────────────────────────────────────────
+  function updateSummary() {
+    let ready = 0, recovering = 0, fatigued = 0;
+    const now = Date.now();
+
+    Object.values(trainedMuscles).forEach(state => {
+      const elapsed = (now - state.time) / 36e5;
+      const ratio = Math.min(elapsed / state.intensity, 1);
+      if (ratio >= 1) ready++;
+      else if (ratio >= 0.5) recovering++;
+      else fatigued++;
+    });
+
+    readyCount.textContent = ready;
+    recoveringCount.textContent = recovering;
+    fatiguedCount.textContent = fatigued;
+  }
+
+  // ── View/Intensity Switching ───────────────────────────────────────────────────
+  function switchView(view) {
+    selectedView = view;
+    viewTabs.forEach(btn => {
+      btn.classList.toggle('msh-tab--active', btn.dataset.view === view);
+      btn.setAttribute('aria-selected', btn.dataset.view === view);
+    });
+    renderSVG(view);
+  }
+
+  function switchIntensity(hours) {
+    selectedIntensity = hours;
+    intensityBtns.forEach(btn => {
+      btn.classList.toggle('intensity-btn--active', parseInt(btn.dataset.intensity) === hours);
+    });
+    // Re-render to update colors if needed
+    renderSVG(selectedView);
+  }
+
+  // ── Main Update Loop ───────────────────────────────────────────────────────────
+  function updateAll() {
+    renderSVG(selectedView);
+    updateSummary();
+    renderHistory();
+  }
+
+  function startUpdateLoop() {
+    updateAll();
+    updateTimer = setInterval(updateAll, 30000); // Update every 30 seconds
+  }
+
+  function stopUpdateLoop() {
+    if (updateTimer) clearInterval(updateTimer);
+  }
+
+  // ── Event Listeners ────────────────────────────────────────────────────────────
+  viewTabs.forEach(btn => btn.addEventListener('click', () => switchView(btn.dataset.view)));
+  intensityBtns.forEach(btn => btn.addEventListener('click', () => switchIntensity(parseInt(btn.dataset.intensity))));
+  presetBtns.forEach(btn => btn.addEventListener('click', () => handlePreset(btn.dataset.preset)));
+  clearHistoryBtn.addEventListener('click', clearHistory);
+
+  // Visibility change handling
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stopUpdateLoop();
+    else startUpdateLoop();
+  });
+
+  // ── Initialize ─────────────────────────────────────────────────────────────────
+  startUpdateLoop();
+  renderSVG('front');
+})();
+  </script>
+</body>
+</html>

@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>لوحة التكتيك — My Studio Hub</title>
+  <link rel="stylesheet" href="../shared.css" />
+  <style>
+    :root {
+      --bg-app: #0b1117;
+      --bg-panel: #121a23;
+      --bg-control: #1a2430;
+      --border-soft: rgba(255, 255, 255, 0.1);
+      --text-main: #eef3f8;
+      --text-muted: #9aa8b8;
+      --accent: #10b981;
+      --home-color: #2563eb;
+      --away-color: #dc2626;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg-app);
+      color: var(--text-main);
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 16px;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      background: var(--bg-control);
+      color: var(--text-main);
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 600;
+      border: 1px solid var(--border-soft);
+      transition: background 0.15s;
+    }
+
+    .back-link:hover { background: #243242; }
+
+    .app-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 16px;
+      background: #0f161e;
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    .tool-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 8px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+    }
+
+    .group-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-left: 4px;
+      font-weight: 600;
+    }
+
+    .t-input, .t-select {
+      height: 32px;
+      padding: 0 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border-soft);
+      background: var(--bg-control);
+      color: var(--text-main);
+      font-size: 13px;
+      font-family: inherit;
+      outline: none;
+    }
+
+    .t-input { width: 110px; }
+    .t-input:focus, .t-select:focus { border-color: var(--accent); }
+
+    .t-btn {
+      height: 32px;
+      padding: 0 11px;
+      border-radius: 7px;
+      border: 1px solid var(--border-soft);
+      background: var(--bg-control);
+      color: var(--text-main);
+      font-size: 13px;
+      font-family: inherit;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .t-btn:hover { background: #243242; }
+    .t-btn.active {
+      background: var(--accent);
+      color: #062118;
+      border-color: var(--accent);
+    }
+    .t-btn.danger:hover {
+      background: #7f1d1d;
+      border-color: #ef4444;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .dot.home { background: var(--home-color); }
+    .dot.away { background: var(--away-color); }
+
+    .stage-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      gap: 10px;
+    }
+
+    .pitch-card {
+      width: 100%;
+      max-width: 1060px;
+      aspect-ratio: 105 / 68;
+      background: #0f5132;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 2px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45);
+      position: relative;
+    }
+
+    #pitchCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    #pitchCanvas.drawing { cursor: crosshair; }
+    #pitchCanvas.dragging { cursor: grabbing; }
+
+    .status-bar {
+      width: 100%;
+      max-width: 1060px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .badge {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-soft);
+      padding: 3px 10px;
+      border-radius: 999px;
+      color: var(--text-main);
+      font-size: 12px;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <a class="back-link" href="../index.html">← الرئيسية</a>
+      <h1 class="app-title">⚽ لوحة التكتيك الكروي</h1>
+    </div>
+    <div style="display:flex; gap:8px; align-items:center;">
+      <button class="t-btn" id="btnResetPos">إعادة التمركز</button>
+    </div>
+  </header>
+
+  <section class="toolbar">
+    <!-- Home Team -->
+    <div class="tool-group">
+      <span class="dot home"></span>
+      <input class="t-input" id="homeName" type="text" value="برشلونة" placeholder="الفريق الأول" />
+      <select class="t-select" id="homeFormation">
+        <option value="4-3-3" selected>4-3-3</option>
+        <option value="4-2-3-1">4-2-3-1</option>
+        <option value="4-4-2">4-4-2</option>
+        <option value="3-5-2">3-5-2</option>
+      </select>
+    </div>
+
+    <!-- Away Team -->
+    <div class="tool-group">
+      <span class="dot away"></span>
+      <input class="t-input" id="awayName" type="text" value="الخصم" placeholder="الفريق الثاني" />
+      <select class="t-select" id="awayFormation">
+        <option value="4-3-3">4-3-3</option>
+        <option value="4-2-3-1" selected>4-2-3-1</option>
+        <option value="4-4-2">4-4-2</option>
+        <option value="3-5-2">3-5-2</option>
+      </select>
+    </div>
+
+    <!-- Drawing Tools -->
+    <div class="tool-group">
+      <span class="group-label">الأدوات:</span>
+      <button class="t-btn active" data-tool="move">✋ تحريك</button>
+      <button class="t-btn" data-tool="arrow">➔ سهم</button>
+      <button class="t-btn" data-tool="run">⇢ تحرك</button>
+      <button class="t-btn" data-tool="zone">▢ منطقة ضغط</button>
+      <button class="t-btn" id="btnUndo">↶ تراجع</button>
+      <button class="t-btn danger" id="btnClearDraw">مسح الرسم</button>
+    </div>
+
+    <!-- Keyframes -->
+    <div class="tool-group">
+      <span class="group-label">اللقطات:</span>
+      <button class="t-btn" id="btnAddFrame">＋ لقطة</button>
+      <button class="t-btn" id="btnPlay">▶ تشغيل</button>
+      <button class="t-btn danger" id="btnClearFrames">مسح اللقطات</button>
+      <span class="badge" id="frameCount">0 لقطات</span>
+    </div>
+  </section>
+
+  <main class="stage-wrap">
+    <div class="pitch-card">
+      <canvas id="pitchCanvas"></canvas>
+    </div>
+    <div class="status-bar">
+      <span id="teamBanner">برشلونة (أزرق) ضد الخصم (أحمر)</span>
+      <span>اسحب اللاعبين أو الكرة بحرية • استخدم اللقطات لتسجيل جمل تكتيكية وتشغيلها</span>
+    </div>
+  </main>
+
+  <script src="../shared.js"></script>
+  <script>
+    (function () {
+      const canvas = document.getElementById('pitchCanvas');
+      const ctx = canvas.getContext('2d');
+
+      const elHomeName = document.getElementById('homeName');
+      const elAwayName = document.getElementById('awayName');
+      const elHomeForm = document.getElementById('homeFormation');
+      const elAwayForm = document.getElementById('awayFormation');
+      const elTeamBanner = document.getElementById('teamBanner');
+      const elFrameCount = document.getElementById('frameCount');
+      const elBtnPlay = document.getElementById('btnPlay');
+      const toolBtns = Array.from(document.querySelectorAll('[data-tool]'));
+
+      // Normalized coordinates [0..1] for Home (left half attacking right)
+      const FORMATIONS = {
+        '4-3-3': [
+          [0.05, 0.50],
+          [0.17, 0.14], [0.16, 0.38], [0.16, 0.62], [0.17, 0.86],
+          [0.30, 0.25], [0.28, 0.50], [0.30, 0.75],
+          [0.43, 0.18], [0.45, 0.50], [0.43, 0.82]
+        ],
+        '4-2-3-1': [
+          [0.05, 0.50],
+          [0.17, 0.14], [0.16, 0.38], [0.16, 0.62], [0.17, 0.86],
+          [0.27, 0.37], [0.27, 0.63],
+          [0.37, 0.18], [0.38, 0.50], [0.37, 0.82],
+          [0.46, 0.50]
+        ],
+        '4-4-2': [
+          [0.05, 0.50],
+          [0.17, 0.14], [0.16, 0.38], [0.16, 0.62], [0.17, 0.86],
+          [0.31, 0.15], [0.30, 0.38], [0.30, 0.62], [0.31, 0.85],
+          [0.44, 0.37], [0.44, 0.63]
+        ],
+        '3-5-2': [
+          [0.05, 0.50],
+          [0.16, 0.24], [0.15, 0.50], [0.16, 0.76],
+          [0.29, 0.12], [0.28, 0.34], [0.27, 0.50], [0.28, 0.66], [0.29, 0.88],
+          [0.44, 0.38], [0.44, 0.62]
+        ]
+      };
+
+      const state = {
+        tool: 'move',
+        players: [],
+        ball: { x: 0.5, y: 0.5 },
+        drawings: [],
+        frames: [],
+        playing: false,
+        playStart: 0,
+        dragTarget: null,
+        draftDraw: null
+      };
+
+      function buildPlayers() {
+        const homeCoords = FORMATIONS[elHomeForm.value] || FORMATIONS['4-3-3'];
+        const awayCoords = FORMATIONS[elAwayForm.value] || FORMATIONS['4-2-3-1'];
+        state.players = [];
+
+        homeCoords.forEach((p, idx) => {
+          state.players.push({
+            id: 'H' + (idx + 1),
+            team: 'home',
+            num: idx + 1,
+            x: p[0],
+            y: p[1]
+          });
+        });
+
+        awayCoords.forEach((p, idx) => {
+          state.players.push({
+            id: 'A' + (idx + 1),
+            team: 'away',
+            num: idx + 1,
+            x: 1 - p[0],
+            y: 1 - p[1]
+          });
+        });
+
+        state.ball = { x: 0.5, y: 0.5 };
+      }
+
+      function updateBanner() {
+        const h = (elHomeName.value || 'الفريق الأول').trim();
+        const a = (elAwayName.value || 'الفريق الثاني').trim();
+        elTeamBanner.textContent = `${h} (أزرق) ضد ${a} (أحمر)`;
+      }
+
+      function updateFrameBadge() {
+        elFrameCount.textContent = `${state.frames.length} لقطات`;
+      }
+
+      function resizeCanvas() {
+        const rect = canvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.max(300, Math.floor(rect.width));
+        const h = Math.max(180, Math.floor(rect.height));
+        if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+          canvas.width = Math.floor(w * dpr);
+          canvas.height = Math.floor(h * dpr);
+        }
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        render();
+      }
+
+      function drawPitch(w, h) {
+        const stripes = 12;
+        const sw = w / stripes;
+        for (let i = 0; i < stripes; i++) {
+          ctx.fillStyle = i % 2 === 0 ? '#0f5132' : '#146c43';
+          ctx.fillRect(i * sw, 0, sw + 1, h);
+        }
+
+        const pad = Math.min(w, h) * 0.04;
+        const pw = w - pad * 2;
+        const ph = h - pad * 2;
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.88)';
+        ctx.lineWidth = Math.max(1.5, w * 0.0022);
+
+        // Outer boundary
+        ctx.strokeRect(pad, pad, pw, ph);
+
+        // Halfway line & center circle
+        ctx.beginPath();
+        ctx.moveTo(w / 2, pad);
+        ctx.lineTo(w / 2, pad + ph);
+        ctx.stroke();
+
+        const centerR = ph * 0.145;
+        ctx.beginPath();
+        ctx.arc(w / 2, h / 2, centerR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(w / 2, h / 2, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Penalty & 6-yard boxes
+        const penW = pw * 0.155;
+        const penH = ph * 0.56;
+        const penY = pad + (ph - penH) / 2;
+        const sixW = pw * 0.055;
+        const sixH = ph * 0.26;
+        const sixY = pad + (ph - sixH) / 2;
+        const goalW = pad * 0.55;
+        const goalH = ph * 0.12;
+        const goalY = pad + (ph - goalH) / 2;
+
+        // Left side
+        ctx.strokeRect(pad, penY, penW, penH);
+        ctx.strokeRect(pad, sixY, sixW, sixH);
+        ctx.strokeRect(pad - goalW, goalY, goalW, goalH);
+        ctx.beginPath();
+        ctx.arc(pad + pw * 0.105, h / 2, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(pad + pw * 0.105, h / 2, centerR * 0.92, -0.64, 0.64);
+        ctx.stroke();
+
+        // Right side
+        ctx.strokeRect(pad + pw - penW, penY, penW, penH);
+        ctx.strokeRect(pad + pw - sixW, sixY, sixW, sixH);
+        ctx.strokeRect(pad + pw, goalY, goalW, goalH);
+        ctx.beginPath();
+        ctx.arc(pad + pw - pw * 0.105, h / 2, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(pad + pw - pw * 0.105, h / 2, centerR * 0.92, Math.PI - 0.64, Math.PI + 0.64);
+        ctx.stroke();
+
+        // Corner arcs
+        const cr = ph * 0.03;
+        ctx.beginPath(); ctx.arc(pad, pad, cr, 0, Math.PI / 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(pad + pw, pad, cr, Math.PI / 2, Math.PI); ctx.stroke();
+        ctx.beginPath(); ctx.arc(pad + pw, pad + ph, cr, Math.PI, Math.PI * 1.5); ctx.stroke();
+        ctx.beginPath(); ctx.arc(pad, pad + ph, cr, Math.PI * 1.5, Math.PI * 2); ctx.stroke();
+      }
+
+      function drawShape(shape, w, h) {
+        const x1 = shape.x1 * w, y1 = shape.y1 * h;
+        const x2 = shape.x2 * w, y2 = shape.y2 * h;
+
+        ctx.save();
+        if (shape.type === 'zone') {
+          ctx.fillStyle = 'rgba(250, 204, 21, 0.22)';
+          ctx.strokeStyle = 'rgba(250, 204, 21, 0.9)';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([6, 4]);
+          ctx.fillRect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1));
+          ctx.strokeRect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1));
+        } else {
+          const isRun = shape.type === 'run';
+          ctx.strokeStyle = isRun ? '#fde047' : '#ffffff';
+          ctx.fillStyle = isRun ? '#fde047' : '#ffffff';
+          ctx.lineWidth = 3;
+          if (isRun) ctx.setLineDash([8, 6]);
+
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+
+          // Arrowhead
+          ctx.setLineDash([]);
+          const angle = Math.atan2(y2 - y1, x2 - x1);
+          const head = 12;
+          ctx.beginPath();
+          ctx.moveTo(x2, y2);
+          ctx.lineTo(x2 - head * Math.cos(angle - Math.PI / 6), y2 - head * Math.sin(angle - Math.PI / 6));
+          ctx.lineTo(x2 - head * Math.cos(angle + Math.PI / 6), y2 - head * Math.sin(angle + Math.PI / 6));
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      function render() {
+        const rect = canvas.getBoundingClientRect();
+        const w = rect.width;
+        const h = rect.height;
+        if (!w || !h) return;
+
+        drawPitch(w, h);
+
+        // Drawings
+        state.drawings.forEach((d) => drawShape(d, w, h));
+        if (state.draftDraw) drawShape(state.draftDraw, w, h);
+
+        // Players
+        const pr = Math.max(12, Math.min(w, h) * 0.026);
+        state.players.forEach((p) => {
+          const px = p.x * w;
+          const py = p.y * h;
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(px, py, pr, 0, Math.PI * 2);
+          ctx.fillStyle = p.team === 'home' ? '#2563eb' : '#dc2626';
+          ctx.shadowColor = 'rgba(0,0,0,0.45)';
+          ctx.shadowBlur = 6;
+          ctx.fill();
+
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#ffffff';
+          ctx.stroke();
+
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = '#ffffff';
+          ctx.font = `700 ${Math.round(pr * 0.92)}px system-ui, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(String(p.num), px, py + 0.5);
+          ctx.restore();
+        });
+
+        // Ball
+        const br = Math.max(7, pr * 0.56);
+        const bx = state.ball.x * w;
+        const by = state.ball.y * h;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(bx, by, br, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.shadowColor = 'rgba(0,0,0,0.55)';
+        ctx.shadowBlur = 5;
+        ctx.fill();
+        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = '#111827';
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function getNormPos(e) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: Math.max(0.02, Math.min(0.98, (e.clientX - rect.left) / rect.width)),
+          y: Math.max(0.03, Math.min(0.97, (e.clientY - rect.top) / rect.height)),
+          w: rect.width,
+          h: rect.height
+        };
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        if (state.playing) return;
+        const pos = getNormPos(e);
+        canvas.setPointerCapture(e.pointerId);
+
+        if (state.tool === 'move') {
+          // Check ball first
+          const distBall = Math.hypot((pos.x - state.ball.x) * pos.w, (pos.y - state.ball.y) * pos.h);
+          if (distBall <= 18) {
+            state.dragTarget = state.ball;
+            canvas.classList.add('dragging');
+            return;
+          }
+          // Check players
+          for (let i = state.players.length - 1; i >= 0; i--) {
+            const p = state.players[i];
+            const d = Math.hypot((pos.x - p.x) * pos.w, (pos.y - p.y) * pos.h);
+            if (d <= 22) {
+              state.dragTarget = p;
+              canvas.classList.add('dragging');
+              return;
+            }
+          }
+        } else {
+          state.draftDraw = {
+            type: state.tool,
+            x1: pos.x,
+            y1: pos.y,
+            x2: pos.x,
+            y2: pos.y
+          };
+        }
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        if (!state.dragTarget && !state.draftDraw) return;
+        const pos = getNormPos(e);
+        if (state.dragTarget) {
+          state.dragTarget.x = pos.x;
+          state.dragTarget.y = pos.y;
+          render();
+        } else if (state.draftDraw) {
+          state.draftDraw.x2 = pos.x;
+          state.draftDraw.y2 = pos.y;
+          render();
+        }
+      });
+
+      function endPointer() {
+        if (state.draftDraw) {
+          const d = state.draftDraw;
+          if (Math.hypot(d.x2 - d.x1, d.y2 - d.y1) > 0.015) {
+            state.drawings.push(d);
+          }
+          state.draftDraw = null;
+          render();
+        }
+        state.dragTarget = null;
+        canvas.classList.remove('dragging');
+      }
+
+      canvas.addEventListener('pointerup', endPointer);
+      canvas.addEventListener('pointercancel', endPointer);
+
+      // Tool buttons
+      toolBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.tool = btn.dataset.tool;
+          toolBtns.forEach((b) => b.classList.toggle('active', b === btn));
+          canvas.classList.toggle('drawing', state.tool !== 'move');
+        });
+      });
+
+      document.getElementById('btnUndo').addEventListener('click', () => {
+        state.drawings.pop();
+        render();
+      });
+
+      document.getElementById('btnClearDraw').addEventListener('click', () => {
+        state.drawings = [];
+        render();
+      });
+
+      document.getElementById('btnResetPos').addEventListener('click', () => {
+        state.playing = false;
+        elBtnPlay.textContent = '▶ تشغيل';
+        buildPlayers();
+        render();
+      });
+
+      elHomeForm.addEventListener('change', () => { buildPlayers(); render(); });
+      elAwayForm.addEventListener('change', () => { buildPlayers(); render(); });
+      elHomeName.addEventListener('input', updateBanner);
+      elAwayName.addEventListener('input', updateBanner);
+
+      // Keyframes & Playback
+      document.getElementById('btnAddFrame').addEventListener('click', () => {
+        state.frames.push({
+          players: state.players.map((p) => ({ x: p.x, y: p.y })),
+          ball: { x: state.ball.x, y: state.ball.y }
+        });
+        updateFrameBadge();
+      });
+
+      document.getElementById('btnClearFrames').addEventListener('click', () => {
+        state.playing = false;
+        elBtnPlay.textContent = '▶ تشغيل';
+        state.frames = [];
+        updateFrameBadge();
+      });
+
+      function tickPlayback(now) {
+        if (!state.playing || state.frames.length < 2) {
+          state.playing = false;
+          elBtnPlay.textContent = '▶ تشغيل';
+          return;
+        }
+        const segDur = 1100;
+        const total = (state.frames.length - 1) * segDur;
+        const elapsed = (now - state.playStart) % total;
+        const segIdx = Math.floor(elapsed / segDur);
+        const t = (elapsed % segDur) / segDur;
+
+        const f1 = state.frames[segIdx];
+        const f2 = state.frames[segIdx + 1];
+
+        for (let i = 0; i < state.players.length; i++) {
+          state.players[i].x = f1.players[i].x + (f2.players[i].x - f1.players[i].x) * t;
+          state.players[i].y = f1.players[i].y + (f2.players[i].y - f1.players[i].y) * t;
+        }
+        state.ball.x = f1.ball.x + (f2.ball.x - f1.ball.x) * t;
+        state.ball.y = f1.ball.y + (f2.ball.y - f1.ball.y) * t;
+
+        render();
+        requestAnimationFrame(tickPlayback);
+      }
+
+      elBtnPlay.addEventListener('click', () => {
+        if (state.frames.length < 2) return;
+        state.playing = !state.playing;
+        elBtnPlay.textContent = state.playing ? '⏸ إيقاف' : '▶ تشغيل';
+        if (state.playing) {
+          state.playStart = performance.now();
+          requestAnimationFrame(tickPlayback);
+        }
+      });
+
+      // Init
+      buildPlayers();
+      updateBanner();
+      updateFrameBadge();
+      window.addEventListener('resize', resizeCanvas);
+      requestAnimationFrame(resizeCanvas);
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Study Time — My Studio Hub</title>
+  <link rel="stylesheet" href="../shared.css" />
+  <style>
+    :root {
+      --bg: #090e16;
+      --panel: #111827;
+      --panel-2: #182234;
+      --border: rgba(255, 255, 255, 0.1);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #10b981;
+      --accent-2: #3b82f6;
+      --danger: #ef4444;
+      --warn: #f59e0b;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #132033 0%, var(--bg) 60%);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+      font-size: 14px;
+      display: flex;
+      flex-direction: column;
+      padding-bottom: 70px;
+    }
+
+    /* Top Header & Tabs */
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 20px;
+      background: rgba(17, 24, 39, 0.85);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      background: var(--bg);
+      padding: 4px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+
+    .tab-btn {
+      height: 34px;
+      padding: 0 14px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active {
+      background: var(--accent);
+      color: #052e16;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn {
+      height: 36px;
+      padding: 0 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    }
+
+    .btn:hover { background: #223047; border-color: rgba(255, 255, 255, 0.22); }
+    .btn.primary { background: var(--accent); color: #052e16; border-color: var(--accent); }
+    .btn.primary:hover { background: #34d399; }
+    .btn.danger { background: rgba(220, 38, 38, 0.18); border-color: rgba(239, 68, 68, 0.4); color: #fca5a5; }
+    .btn.danger:hover { background: #dc2626; color: #fff; }
+
+    /* Main Container */
+    .container {
+      width: 100%;
+      max-width: 920px;
+      margin: 22px auto 0;
+      padding: 0 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .card {
+      background: rgba(17, 24, 39, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 22px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35);
+    }
+
+    /* Timer Hero */
+    .timer-hero {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .mode-pill {
+      padding: 4px 14px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #6ee7b7;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .clock {
+      font-size: clamp(48px, 9vw, 84px);
+      font-weight: 800;
+      letter-spacing: 2px;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.05;
+      color: #ffffff;
+      text-shadow: 0 0 32px rgba(16, 185, 129, 0.25);
+    }
+
+    .timer-controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .progress-wrap {
+      width: 100%;
+      max-width: 560px;
+      margin-top: 6px;
+    }
+
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .progress-bar {
+      width: 100%;
+      height: 10px;
+      background: var(--bg);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      transition: width 0.3s ease;
+    }
+
+    /* Views */
+    .view { display: none; }
+    .view.active { display: block; }
+
+    /* Roadmap */
+    .roadmap-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 12px;
+      margin-top: 14px;
+    }
+
+    .milestone {
+      padding: 14px;
+      border-radius: 14px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: border-color 0.2s, background 0.2s;
+    }
+
+    .milestone.done {
+      border-color: rgba(16, 185, 129, 0.55);
+      background: rgba(16, 185, 129, 0.1);
+    }
+
+    .milestone-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 700;
+      font-size: 14px;
+    }
+
+    .milestone-desc {
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    /* Pomodoro settings */
+    .pomo-grid {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      margin-top: 12px;
+    }
+
+    .field {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--panel-2);
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+
+    .field input {
+      width: 64px;
+      height: 30px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      text-align: center;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    /* Mixer */
+    .mixer-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-top: 14px;
+    }
+
+    .sound-box {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .sound-box input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    /* History */
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 12px;
+      max-height: 260px;
+      overflow-y: auto;
+    }
+
+    .history-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      font-size: 13px;
+    }
+
+    /* Zen Mode */
+    body.zen-mode {
+      padding-bottom: 0;
+      justify-content: center;
+      align-items: center;
+    }
+
+    body.zen-mode .header,
+    body.zen-mode .view-card,
+    body.zen-mode .msh-exit-bar {
+      display: none !important;
+    }
+
+    body.zen-mode .container {
+      margin: 0;
+      max-width: 720px;
+    }
+
+    body.zen-mode .timer-card {
+      background: transparent;
+      border: none;
+      box-shadow: none;
+    }
+
+    body.zen-mode .clock {
+      font-size: clamp(68px, 14vw, 132px);
+    }
+
+    /* Zen Exit Pill */
+    .zen-exit-pill {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10000;
+      height: 40px;
+      padding: 0 20px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(15, 23, 34, 0.88);
+      backdrop-filter: blur(10px);
+      color: #f8fafc;
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    body.zen-mode .zen-exit-pill { display: inline-flex; }
+    .zen-exit-pill:hover {
+      background: #1e293b;
+      border-color: var(--accent);
+    }
+
+    /* Floating Bottom-Left Back & Close Bar */
+    .msh-exit-bar {
+      position: fixed;
+      bottom: 16px;
+      left: 16px;
+      z-index: 9997;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .msh-exit-btn {
+      height: 36px;
+      padding: 0 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      background: rgba(15, 23, 34, 0.85);
+      backdrop-filter: blur(10px);
+      color: #f1f5f9;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .msh-exit-btn:hover { background: #1e293b; border-color: rgba(255, 255, 255, 0.3); }
+    .msh-exit-btn.close-btn:hover { background: #991b1b; border-color: #ef4444; }
+
+    /* Exit Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 10001;
+      background: rgba(2, 6, 23, 0.74);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal-card {
+      width: 100%;
+      max-width: 380px;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.55);
+    }
+
+    .modal-card h3 { margin: 0 0 8px; font-size: 16px; }
+    .modal-card p { margin: 0 0 18px; font-size: 13px; color: var(--muted); line-height: 1.6; }
+    .modal-actions { display: flex; flex-direction: column; gap: 8px; }
+    .modal-actions .btn { width: 100%; height: 40px; }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      top: 72px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: #065f46;
+      color: #ecfdf5;
+      border: 1px solid #10b981;
+      padding: 10px 18px;
+      border-radius: 12px;
+      font-weight: 600;
+      font-size: 13.5px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s, transform 0.25s;
+      z-index: 10002;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div class="brand">⏱️ My Study Time</div>
+
+    <nav class="tabs" aria-label="التبويبات">
+      <button class="tab-btn active" data-tab="roadmap">خريطة الـ 4 ساعات</button>
+      <button class="tab-btn" data-tab="pomodoro">بومودورو</button>
+      <button class="tab-btn" data-tab="mixer">أصوات التركيز</button>
+      <button class="tab-btn" data-tab="history">السجل</button>
+    </nav>
+
+    <div class="header-actions">
+      <button class="btn" id="btnZen">🧘 Zen Mode</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Main Timer Card -->
+    <section class="card timer-card">
+      <div class="timer-hero">
+        <span class="mode-pill" id="modeBadge">وضع خريطة الـ 4 ساعات</span>
+        <div class="clock" id="clockDisplay">00:00:00</div>
+
+        <div class="timer-controls">
+          <button class="btn primary" id="btnStartPause">▶ ابدأ المذاكرة</button>
+          <button class="btn" id="btnSaveSession">💾 حفظ الجلسة</button>
+          <button class="btn danger" id="btnReset">↺ تصفير</button>
+        </div>
+
+        <div class="progress-wrap">
+          <div class="progress-meta">
+            <span id="progressLabel">تقدم خريطة الـ 4 ساعات</span>
+            <span id="progressPct">0%</span>
+          </div>
+          <div class="progress-bar">
+            <div class="progress-fill" id="progressFill"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab Views -->
+    <section class="card view-card">
+      <!-- 1. Roadmap -->
+      <div class="view active" id="view-roadmap">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <h3 style="margin:0; font-size:15px;">🗺️ محطات الـ 4 ساعات (تنبيه تلقائي عند كل محطة)</h3>
+          <span style="color:var(--muted); font-size:12.5px;">الوقت يُحسب بدقة حتى لو بدّلت التبويب</span>
+        </div>
+        <div class="roadmap-list" id="roadmapList"></div>
+      </div>
+
+      <!-- 2. Pomodoro -->
+      <div class="view" id="view-pomodoro">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <h3 style="margin:0; font-size:15px;">🍅 إعدادات بومودورو</h3>
+          <span class="mode-pill" id="pomoCountBadge">الجلسات المكتملة: 0</span>
+        </div>
+        <div class="pomo-grid">
+          <label class="field">
+            <span>مدة التركيز (دقيقة)</span>
+            <input type="number" id="pomoWorkMin" min="5" max="120" value="25" />
+          </label>
+          <label class="field">
+            <span>مدة الراحة (دقيقة)</span>
+            <input type="number" id="pomoBreakMin" min="1" max="45" value="5" />
+          </label>
+          <button class="btn primary" id="btnApplyPomo">تفعيل بومودورو</button>
+          <button class="btn" id="btnSwitchRoadmap">العودة لخريطة الـ 4 ساعات</button>
+        </div>
+      </div>
+
+      <!-- 3. Sound Mixer -->
+      <div class="view" id="view-mixer">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <h3 style="margin:0; font-size:15px;">🎧 خلاط أصوات التركيز (أوفلاين 100%)</h3>
+          <button class="btn" id="btnMasterMute">🔊 الصوت مفعل</button>
+        </div>
+        <div class="mixer-grid">
+          <div class="sound-box">
+            <div style="display:flex; justify-content:space-between;"><strong>🌧️ مطر هادئ</strong><span id="volRainVal">0%</span></div>
+            <input type="range" id="volRain" min="0" max="100" value="0" />
+          </div>
+          <div class="sound-box">
+            <div style="display:flex; justify-content:space-between;"><strong>🌊 ضوضاء بنية (Brown)</strong><span id="volBrownVal">0%</span></div>
+            <input type="range" id="volBrown" min="0" max="100" value="0" />
+          </div>
+          <div class="sound-box">
+            <div style="display:flex; justify-content:space-between;"><strong>📻 ضوضاء بيضاء (White)</strong><span id="volWhiteVal">0%</span></div>
+            <input type="range" id="volWhite" min="0" max="100" value="0" />
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. History -->
+      <div class="view" id="view-history">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <h3 style="margin:0; font-size:15px;">📜 سجل جلسات المذاكرة</h3>
+          <button class="btn danger" id="btnClearHistory">مسح السجل</button>
+        </div>
+        <div class="history-list" id="historyList"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Zen Exit Pill -->
+  <button type="button" class="zen-exit-pill" id="btnExitZen">✕ خروج من Zen Mode (Esc)</button>
+
+  <!-- Floating Back & Close Bar -->
+  <div class="msh-exit-bar" aria-label="خيارات الرجوع والإغلاق">
+    <button type="button" class="msh-exit-btn" id="mshBtnBack">← الرئيسية</button>
+    <button type="button" class="msh-exit-btn close-btn" id="mshBtnClose">✕ إنهاء</button>
+  </div>
+
+  <!-- Exit Confirmation Modal -->
+  <div class="modal-backdrop" id="exitModal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h3>إنهاء جلسة المذاكرة؟</h3>
+      <p>تقدر ترجع للصفحة الرئيسية للاستوديو، أو تقفل التبويب، أو تكمل جلستك الحالية.</p>
+      <div class="modal-actions">
+        <button type="button" class="btn primary" id="btnGoHub">← الرجوع للرئيسية (My Studio Hub)</button>
+        <button type="button" class="btn danger" id="btnCloseTab">✕ إغلاق الصفحة</button>
+        <button type="button" class="btn" id="btnStay">الاستمرار في المذاكرة</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'msh_studytime_v2';
+      const FOUR_HOURS_MS = 4 * 60 * 60 * 1000;
+
+      const MILESTONES = [
+        { min: 45, title: '🏃 حركة سريعة (45 د)', desc: 'قم تمدّد واشرب كوب ماء لمدة دقيقتين.' },
+        { min: 90, title: '📿 استراحة تسبيح (1.5 س)', desc: 'سبّح واستغفر وريّح عينك 5 دقائق.' },
+        { min: 150, title: '☕ راحة متوسطة (2.5 س)', desc: 'استراحة 10 دقائق بعيد عن الشاشة.' },
+        { min: 210, title: '⚡ دفعة أخيرة (3.5 س)', desc: 'باقي 30 دقيقة بس وتقفل الهدف!' },
+        { min: 240, title: '🏆 مكافأة الإنجاز (4 ساعات)', desc: 'أحسنت! أتممت خريطة الـ 4 ساعات بالكامل.' }
+      ];
+
+      let state = {
+        mode: 'roadmap', // 'roadmap' | 'pomodoro'
+        running: false,
+        elapsedMs: 0,
+        lastTick: null,
+        pomoPhase: 'work', // 'work' | 'break'
+        pomoWorkMin: 25,
+        pomoBreakMin: 5,
+        pomoRemainingMs: 25 * 60 * 1000,
+        pomoCompleted: 0,
+        triggeredMilestones: [],
+        history: []
+      };
+
+      let allowLeave = false;
+
+      // Safe localStorage
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            state = Object.assign(state, parsed, { running: false, lastTick: null });
+          }
+        } catch (_) {}
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (_) {}
+      }
+
+      // Elements
+      const elClock = document.getElementById('clockDisplay');
+      const elModeBadge = document.getElementById('modeBadge');
+      const elBtnStart = document.getElementById('btnStartPause');
+      const elProgressLabel = document.getElementById('progressLabel');
+      const elProgressPct = document.getElementById('progressPct');
+      const elProgressFill = document.getElementById('progressFill');
+      const elRoadmapList = document.getElementById('roadmapList');
+      const elHistoryList = document.getElementById('historyList');
+      const elPomoWork = document.getElementById('pomoWorkMin');
+      const elPomoBreak = document.getElementById('pomoBreakMin');
+      const elPomoBadge = document.getElementById('pomoCountBadge');
+      const elToast = document.getElementById('toast');
+
+      let toastTimer = null;
+      function showToast(msg) {
+        elToast.textContent = msg;
+        elToast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => elToast.classList.remove('show'), 3500);
+      }
+
+      // Web Audio Engine (Chime + Offline Noise Mixer)
+      let audioCtx = null;
+      let masterGain = null;
+      let muted = false;
+      const noiseGains = {};
+
+      function ensureAudio() {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return null;
+          audioCtx = new AC();
+          masterGain = audioCtx.createGain();
+          masterGain.gain.value = 1;
+          masterGain.connect(audioCtx.destination);
+          initNoiseChannel('white', 'white');
+          initNoiseChannel('brown', 'brown');
+          initNoiseChannel('rain', 'pink');
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+        return audioCtx;
+      }
+
+      function initNoiseChannel(name, type) {
+        const bufferSize = audioCtx.sampleRate * 2;
+        const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        const data = buffer.getChannelData(0);
+        let lastOut = 0;
+        for (let i = 0; i < bufferSize; i++) {
+          const white = Math.random() * 2 - 1;
+          if (type === 'brown') {
+            data[i] = (lastOut + 0.02 * white) / 1.02;
+            lastOut = data[i];
+            data[i] *= 3.2;
+          } else if (type === 'pink') {
+            data[i] = (lastOut + 0.08 * white) / 1.08;
+            lastOut = data[i];
+            data[i] *= 1.6;
+          } else {
+            data[i] = white * 0.35;
+          }
+        }
+        const src = audioCtx.createBufferSource();
+        src.buffer = buffer;
+        src.loop = true;
+
+        const gain = audioCtx.createGain();
+        gain.gain.value = 0;
+        src.connect(gain);
+        gain.connect(masterGain);
+        src.start();
+        noiseGains[name] = gain;
+      }
+
+      function playChime() {
+        const ctx = ensureAudio();
+        if (!ctx || muted) return;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.25);
+        g.gain.setValueAtTime(0.18, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.7);
+        osc.connect(g);
+        g.connect(masterGain);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.72);
+      }
+
+      function formatTime(ms) {
+        const totalSec = Math.max(0, Math.floor(ms / 1000));
+        const h = Math.floor(totalSec / 3600);
+        const m = Math.floor((totalSec % 3600) / 60);
+        const s = totalSec % 60;
+        return [h, m, s].map((v) => String(v).padStart(2, '0')).join(':');
+      }
+
+      function renderRoadmap() {
+        const elapsedMin = state.elapsedMs / 60000;
+        elRoadmapList.innerHTML = MILESTONES.map((m) => {
+          const done = elapsedMin >= m.min;
+          return `
+            <div class="milestone ${done ? 'done' : ''}">
+              <div class="milestone-top">
+                <span>${m.title}</span>
+                <span>${done ? '✅' : '⏳'}</span>
+              </div>
+              <div class="milestone-desc">${m.desc}</div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderHistory() {
+        if (!state.history.length) {
+          elHistoryList.innerHTML = '<div style="color:var(--muted); text-align:center; padding:16px;">لا توجد جلسات محفوظة بعد.</div>';
+          return;
+        }
+        elHistoryList.innerHTML = state.history.slice().reverse().map((h) => `
+          <div class="history-item">
+            <span><strong>${h.mode}</strong> — ${h.duration}</span>
+            <span style="color:var(--muted);">${h.date}</span>
+          </div>
+        `).join('');
+      }
+
+      function renderUI() {
+        elBtnStart.textContent = state.running ? '⏸ إيقاف مؤقت' : '▶ ابدأ المذاكرة';
+        elPomoBadge.textContent = `الجلسات المكتملة: ${state.pomoCompleted}`;
+
+        if (state.mode === 'roadmap') {
+          elModeBadge.textContent = 'وضع خريطة الـ 4 ساعات';
+          elClock.textContent = formatTime(state.elapsedMs);
+          const pct = Math.min(100, Math.round((state.elapsedMs / FOUR_HOURS_MS) * 100));
+          elProgressLabel.textContent = 'تقدم خريطة الـ 4 ساعات';
+          elProgressPct.textContent = pct + '%';
+          elProgressFill.style.width = pct + '%';
+        } else {
+          const isWork = state.pomoPhase === 'work';
+          elModeBadge.textContent = isWork ? '🍅 بومودورو — تركيز' : '☕ بومودورو — راحة';
+          elClock.textContent = formatTime(state.pomoRemainingMs);
+          const total = (isWork ? state.pomoWorkMin : state.pomoBreakMin) * 60000;
+          const pct = Math.min(100, Math.round(((total - state.pomoRemainingMs) / total) * 100));
+          elProgressLabel.textContent = isWork ? 'تقدم جلسة التركيز' : 'تقدم وقت الراحة';
+          elProgressPct.textContent = pct + '%';
+          elProgressFill.style.width = pct + '%';
+        }
+        renderRoadmap();
+      }
+
+      // Drift-free tick
+      function tick() {
+        if (!state.running) return;
+        const now = Date.now();
+        const delta = Math.min(now - (state.lastTick || now), 24 * 60 * 60 * 1000);
+        state.lastTick = now;
+
+        if (state.mode === 'roadmap') {
+          state.elapsedMs += delta;
+          const mins = state.elapsedMs / 60000;
+          MILESTONES.forEach((m) => {
+            if (mins >= m.min && !state.triggeredMilestones.includes(m.min)) {
+              state.triggeredMilestones.push(m.min);
+              playChime();
+              showToast(`وصلت لمحطة: ${m.title}`);
+            }
+          });
+        } else {
+          state.pomoRemainingMs -= delta;
+          if (state.pomoRemainingMs <= 0) {
+            playChime();
+            if (state.pomoPhase === 'work') {
+              state.pomoCompleted += 1;
+              state.pomoPhase = 'break';
+              state.pomoRemainingMs = state.pomoBreakMin * 60000;
+              showToast('انتهت جلسة التركيز! وقت الراحة ☕');
+            } else {
+              state.pomoPhase = 'work';
+              state.pomoRemainingMs = state.pomoWorkMin * 60000;
+              showToast('انتهت الراحة! ارجع للتركيز 🍅');
+            }
+          }
+        }
+        saveState();
+        renderUI();
+      }
+
+      setInterval(tick, 500);
+
+      // Controls
+      elBtnStart.addEventListener('click', () => {
+        ensureAudio();
+        state.running = !state.running;
+        state.lastTick = state.running ? Date.now() : null;
+        saveState();
+        renderUI();
+      });
+
+      document.getElementById('btnReset').addEventListener('click', () => {
+        state.running = false;
+        state.lastTick = null;
+        if (state.mode === 'roadmap') {
+          state.elapsedMs = 0;
+          state.triggeredMilestones = [];
+        } else {
+          state.pomoPhase = 'work';
+          state.pomoRemainingMs = state.pomoWorkMin * 60000;
+        }
+        saveState();
+        renderUI();
+      });
+
+      document.getElementById('btnSaveSession').addEventListener('click', () => {
+        const dur = state.mode === 'roadmap'
+          ? formatTime(state.elapsedMs)
+          : `${state.pomoCompleted} جلسات بومودورو`;
+        state.history.push({
+          mode: state.mode === 'roadmap' ? 'خريطة 4 ساعات' : 'بومودورو',
+          duration: dur,
+          date: new Date().toLocaleString('ar-EG', { dateStyle: 'short', timeStyle: 'short' })
+        });
+        saveState();
+        renderHistory();
+        showToast('تم حفظ الجلسة في السجل ✅');
+      });
+
+      document.getElementById('btnClearHistory').addEventListener('click', () => {
+        state.history = [];
+        saveState();
+        renderHistory();
+      });
+
+      // Tabs
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+          document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
+          btn.classList.add('active');
+          const target = document.getElementById('view-' + btn.dataset.tab);
+          if (target) target.classList.add('active');
+        });
+      });
+
+      // Pomodoro switch
+      document.getElementById('btnApplyPomo').addEventListener('click', () => {
+        state.pomoWorkMin = Math.max(5, Math.min(120, Number(elPomoWork.value) || 25));
+        state.pomoBreakMin = Math.max(1, Math.min(45, Number(elPomoBreak.value) || 5));
+        state.mode = 'pomodoro';
+        state.pomoPhase = 'work';
+        state.pomoRemainingMs = state.pomoWorkMin * 60000;
+        state.running = false;
+        saveState();
+        renderUI();
+        showToast('تم تفعيل وضع بومودورو 🍅');
+      });
+
+      document.getElementById('btnSwitchRoadmap').addEventListener('click', () => {
+        state.mode = 'roadmap';
+        state.running = false;
+        saveState();
+        renderUI();
+        showToast('تم العودة لخريطة الـ 4 ساعات 🗺️');
+      });
+
+      // Mixer sliders
+      function bindSlider(sliderId, valId, channel) {
+        const slider = document.getElementById(sliderId);
+        const label = document.getElementById(valId);
+        slider.addEventListener('input', () => {
+          ensureAudio();
+          const v = Number(slider.value);
+          label.textContent = v + '%';
+          if (noiseGains[channel]) noiseGains[channel].gain.value = (v / 100) * 0.25;
+        });
+      }
+      bindSlider('volRain', 'volRainVal', 'rain');
+      bindSlider('volBrown', 'volBrownVal', 'brown');
+      bindSlider('volWhite', 'volWhiteVal', 'white');
+
+      const btnMute = document.getElementById('btnMasterMute');
+      btnMute.addEventListener('click', () => {
+        ensureAudio();
+        muted = !muted;
+        if (masterGain) masterGain.gain.value = muted ? 0 : 1;
+        btnMute.textContent = muted ? '🔇 مكتوم' : '🔊 الصوت مفعل';
+      });
+
+      // Zen Mode
+      function enterZen() {
+        document.body.classList.add('zen-mode');
+        if (document.documentElement.requestFullscreen) {
+          document.documentElement.requestFullscreen().catch(() => {});
+        }
+      }
+
+      function exitZen() {
+        document.body.classList.remove('zen-mode');
+        if (document.fullscreenElement && document.exitFullscreen) {
+          document.exitFullscreen().catch(() => {});
+        }
+      }
+
+      document.getElementById('btnZen').addEventListener('click', enterZen);
+      document.getElementById('btnExitZen').addEventListener('click', exitZen);
+      document.addEventListener('fullscreenchange', () => {
+        if (!document.fullscreenElement) document.body.classList.remove('zen-mode');
+      });
+
+      // Exit & Back Modal
+      const modal = document.getElementById('exitModal');
+      function openModal() { modal.classList.add('open'); }
+      function closeModal() { modal.classList.remove('open'); }
+
+      document.getElementById('mshBtnBack').addEventListener('click', openModal);
+      document.getElementById('mshBtnClose').addEventListener('click', openModal);
+      document.getElementById('btnStay').addEventListener('click', closeModal);
+      modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+
+      document.getElementById('btnGoHub').addEventListener('click', () => {
+        allowLeave = true;
+        window.location.href = '../index.html';
+      });
+
+      document.getElementById('btnCloseTab').addEventListener('click', () => {
+        allowLeave = true;
+        window.close();
+        setTimeout(() => { window.location.href = '../index.html'; }, 150);
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          if (document.body.classList.contains('zen-mode')) {
+            e.preventDefault();
+            exitZen();
+          } else {
+            modal.classList.contains('open') ? closeModal() : openModal();
+          }
+        }
+      });
+
+      window.addEventListener('beforeunload', (e) => {
+        if (!allowLeave && state.running) {
+          e.preventDefault();
+          e.returnValue = '';
+        }
+      });
+
+      // Init
+      loadState();
+      elPomoWork.value = state.pomoWorkMin;
+      elPomoBreak.value = state.pomoBreakMin;
+      renderUI();
+      renderHistory();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>MyStudioHub</title>
+  <link rel="stylesheet" href="shared.css">
+  <link rel="manifest" href="manifest.json">
+  <style>
+    .hub-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;padding:24px 16px}
+    .hub-card{display:flex;flex-direction:column;height:100%}
+    .hub-card__icon{font-size:2.5rem;line-height:1;margin-bottom:8px}
+    .hub-card__title{font-size:1.1rem;font-weight:700;margin-bottom:4px}
+    .hub-card__desc{font-size:.85rem;color:var(--text-muted);margin-bottom:12px;flex:1}
+    .hub-card__link{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:.9rem;color:var(--accent);text-decoration:none;transition:opacity .2s}
+    .hub-card__link:hover{opacity:.8}
+  </style>
+</head>
+<body>
+  <header class="msh-topbar">
+    <span class="msh-topbar__title">MyStudioHub</span>
+  </header>
+
+  <main class="msh-container">
+    <div class="hub-grid">
+      <a class="msh-card hub-card" href="anki3d/index.html">
+        <div class="hub-card__icon" aria-hidden="true">🧠</div>
+        <h3 class="hub-card__title">3D Flip-Card Studio</h3>
+        <p class="hub-card__desc">بطاقات مراجعة ثلاثية الأبعاد مع ميلان بالماوس/اللمس، إيماءات السحب، تتبع الإتقان، استيراد/تصدير</p>
+        <span class="hub-card__link">افتح ←</span>
+      </a>
+
+      <a class="msh-card hub-card" href="breathing/index.html">
+        <div class="hub-card__icon" aria-hidden="true">🌸</div>
+        <h3 class="hub-card__title">تصور التنفس الموجه</h3>
+        <p class="hub-card__desc">زهرة لوتس متحركة، 4 بروتوكولات (صندوق، 4-7-8، تنهيدة، مخصص)، نغمات Web Audio، مؤقت، وضع زن</p>
+        <span class="hub-card__link">افتح ←</span>
+      </a>
+
+      <a class="msh-card hub-card" href="clinical/index.html">
+        <div class="hub-card__icon" aria-hidden="true">🩺</div>
+        <h3 class="hub-card__title">Clinical Reference</h3>
+        <p class="hub-card__desc">مرجع طبي سريع مع تبويبات، بحث، ووضع طباعة محسن</p>
+        <span class="hub-card__link">افتح ←</span>
+      </a>
+
+      <a class="msh-card hub-card" href="redflags/index.html">
+        <div class="hub-card__icon" aria-hidden="true">🚩</div>
+        <h3 class="hub-card__title">Red Flags</h3>
+        <p class="hub-card__desc">علامات الخطر الحمراء للتشخيص التفريقي السريع</p>
+        <span class="hub-card__link">افتح ←</span>
+      </a>
+
+      <a class="msh-card hub-card" href="maqamat/index.html">
+        <div class="hub-card__icon" aria-hidden="true">🎼</div>
+        <h3 class="hub-card__title">مختبر المقامات التفاعلي</h3>
+        <p class="hub-card__desc">استكشف المقامات العربية بدقة الميكروتونال مع الذبذبات الحية وتدريب الأذن</p>
+        <span class="hub-card__link">افتح ←</span>
+      </a>
+
+      <a class="msh-card hub-card" href="iqaat/index.html">
+        <div class="hub-card__icon" aria-hidden="true">🥁</div>
+        <h3 class="hub-card__title">معمل الإقاعات العربية</h3>
+        <p class="hub-card__desc">الإيقاعات العربية الكلاسيكية مع محاكي الدرمبكة/الريقي والعجلة التفاعلية</p>
+        <span class="hub-card__link">افتح ←</span>
+      </a>
+
+      <a class="msh-card hub-card" href="grip/index.html">
+        <div class="hub-card__icon" aria-hidden="true">🤲</div>
+        <h3 class="hub-card__title">Kinetic Grip & HIIT Coach</h3>
+        <p class="hub-card__desc">زنبرك متحرك ثلاثي الأبعاد، بروتوكول القبضة القابل للتعديل، نغمات Web Audio، مؤقت راحة وسجل PR</p>
+        <span class="hub-card__link">افتح ←</span>
+      </a>
+
+      <a class="msh-card hub-card" href="muscles/index.html">
+        <div class="hub-card__icon" aria-hidden="true">💪</div>
+        <h3 class="hub-card__title">خريطة استشفاء العضلات</h3>
+        <p class="hub-card__desc">مخطط تشريحي تفاعلي (أمامي/خلفي) مع تتبع الاستشفاء الزمني، شدة قابلة للضبط، تمارين سريعة وسجل</p>
+        <span class="hub-card__link">افتح ←</span>
+      </a>
+
+      <a class="msh-card hub-card" href="caloriebank/index.html">
+        <div class="hub-card__icon" aria-hidden="true">🏦</div>
+        <h3 class="hub-card__title">بنك السعرات الحراري</h3>
+        <p class="hub-card__desc">خزان سعرات يومي حي مع موجات، حصالة زجاجية للسعرات المتبقية، صرف الرصيد في يوم واحد، وسجل أسبوعي</p>
+        <span class="hub-card__link">افتح ←</span>
+      </a>
+
+      <a class="msh-card hub-card" href="tactics/index.html">
+        <div class="hub-card__icon" aria-hidden="true">⚽</div>
+        <h3 class="hub-card__title">تکتيكات كرة القدم</h3>
+        <p class="hub-card__desc">محاكي تشكيلات مع كرة قدم، سهم مدبب، رسم ضغط، undo، حفظ plays</p>
+        <span class="hub-card__link">افتح ←</span>
+      </a>
+
+      <a class="msh-card hub-card" href="daydial/index.html">
+        <div class="hub-card__icon" aria-hidden="true">🕐</div>
+        <h3 class="hub-card__title">DayDial — قرص اليوم</h3>
+        <p class="hub-card__desc">ساعة دائرية 24 ساعة مقسمة نهار/ليل، عقرب وقت حي، كتل وقت ملونة، 3 قوالب جاهزة</p>
+        <span class="hub-card__link">افتح ←</span>
+      </a>
+
+      <a class="msh-card hub-card" href="habitcity/index.html">
+        <div class="hub-card__icon" aria-hidden="true">🏙️</div>
+        <h3 class="hub-card__title">HabitCity — مدينة العادات</h3>
+        <p class="hub-card__desc">جزيرة أيزومترية 2.5D تنمو مع عاداتك الـ 6، نهار/ليل، مستويات، وسجل 30 يوم</p>
+        <span class="hub-card__link">افتح ←</span>
+      </a>
+
+      <a class="msh-card hub-card" href="studytime/index.html">
+        <div class="hub-card__icon" aria-hidden="true">⏱️</div>
+        <h3 class="hub-card__title">My Study Time</h3>
+        <p class="hub-card__desc">مؤقت مذاكرة ذكي مع بومودورو، مراحل إنجاز، أصوات محيطة، وإحصائيات تقدم</p>
+        <span class="hub-card__link">افتح ←</span>
+      </a>
+    </div>
+  </main>
+
+  <script src="shared.js"></script>
+  <script>
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js');
+      });
+    }
+  </script>
+</body>
+</html>
